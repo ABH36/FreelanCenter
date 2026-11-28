@@ -1,6 +1,6 @@
 # Phase 3, slice S9e: page settings polish from the S9d production check
 
-**Status:** built on `feat/p3-s9e-page-settings-polish`; tests in section 5; **awaiting the Owner's approval**. **Date:** 2026-11-28 · **Requirements:** FR-BLD-06 (edits are saved, nothing is lost silently), FR-BLD-01/02 · **Module:** 05 · **Gap:** DG-40 (a) · **Plan approved by the Owner 2026-11-28** ("S9e approve hai okay"). **Migration:** none; editor only, no server change.
+**Status:** approved by the Owner 2026-11-29 ("okay i approve"); merged as PR #114 (`1f23571`); production check 2026-11-29 (section 9) found one follow-up, fixed on `fix/p3-s9e-refused-save-reset` (section 10). **Date:** 2026-11-28 · **Requirements:** FR-BLD-06 (edits are saved, nothing is lost silently), FR-BLD-01/02 · **Module:** 05 · **Gap:** DG-40 (a) · **Plan approved by the Owner 2026-11-28** ("S9e approve hai okay"). **Migration:** none; editor only, no server change.
 
 ## 1. Why
 
@@ -48,3 +48,25 @@ None.
 ## 8. Open items
 
 None for DG-40. S9c (DG-37 (e), abuse baseline) follows; Dependabot PR #111 fails the database check and is looked at separately.
+
+## 9. Production check (2026-11-29, Chrome extension, Owner-run)
+
+PR #114 was merged as `1f23571` with the Owner's OK. The production deploy check (run 46178019029) passed for both projects, and health answered 200. On "S8b Check", every edit was undone afterwards; nothing was published, approved or commented.
+
+| Step | Checked                                     | Result                                                                                                                |
+| ---- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 1    | Hint                                        | pass: "If left empty, the site shows: "S8b Check Gym - Strength training and coaching""                               |
+| 2    | Unsaved search title                        | pass: "Unsaved changes"                                                                                               |
+| 3    | Leave warning while unsaved                 | pass: `true`                                                                                                          |
+| 4    | Another part opens → saved                  | pass: "All changes saved"; the title kept " test"                                                                     |
+| 5    | Leave warning when nothing is unsaved       | pass: `false`                                                                                                         |
+| 6    | Refused save                                | pass: page settings stayed open; "Unsaved changes"; "HTML markup is not allowed in text"                              |
+| 7    | Back to the saved text after a refused save | **partly failed:** the red box stayed and the status went blank, also after opening another part, until the next Undo |
+| 8    | Page name: unsaved, saved on leaving, Undo  | pass: "Unsaved changes" → "Homex", "All changes saved" → Undo "Home"                                                  |
+| 9    | Console, speed, layout                      | pass (only the known extension entries); the red box pushed the left menu down by about 50 px                         |
+
+## 10. Follow-up fix (2026-11-29)
+
+- **Step 7:** a refused save leaves the status blank and its reason on screen. When the page-settings text is back to what is saved, nothing else waits and the status is still that blank, the editor now clears the reason and says "All changes saved". The check runs after the current effects (a microtask): a form re-registers on every keystroke, and the first version of this fix took that brief empty registry for "nothing unsaved" and hid the reason of a refused save (caught by the E2E test before any push).
+- **Layout:** the editor's message box moved from above the menu into the form column, so a message never moves the menu under the pointer.
+- **E2E:** the S9e test now checks that the reason disappears and the status reads "All changes saved" once the text is back to what is saved.
