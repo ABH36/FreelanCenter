@@ -185,11 +185,28 @@ export function Editor({
    */
   const pendingForms = useRef(new Map<string, () => Promise<boolean>>());
   const [formsDirty, setFormsDirty] = useState(false);
+  const statusRef = useRef(status);
+  statusRef.current = status;
   const registerPending = useCallback((key: string, save: (() => Promise<boolean>) | null) => {
     const forms = pendingForms.current;
     if (save) forms.set(key, save);
     else forms.delete(key);
     setFormsDirty(forms.size > 0);
+    // S9e production check (2026-11-29): a refused save leaves the status blank and its reason on screen. Once the
+    // text is back to what is saved and nothing else waits, both describe nothing any more: say so. Checked after
+    // the current effects ran: a form re-registers on every keystroke (unregister, then register), and that brief
+    // empty registry must not count.
+    queueMicrotask(() => {
+      if (
+        pendingForms.current.size === 0 &&
+        statusRef.current === '' &&
+        !pending.current &&
+        !saving.current
+      ) {
+        setProblem('');
+        setStatus('All changes saved');
+      }
+    });
   }, []);
   /**
    * P3 S9b (DG-39 (d)): false in the server HTML and until React has hydrated the page. A click before that is lost
@@ -586,14 +603,6 @@ export function Editor({
             ))}
           </div>
         </div>
-        {problem ? (
-          <div
-            role="alert"
-            className="rounded-[var(--radius-base)] border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
-            {problem}
-          </div>
-        ) : null}
 
         {/* Wide screens: list, form, preview side by side. Medium: list and form, preview below at full width. */}
         <div className="grid gap-4 md:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,22rem)_minmax(0,1fr)]">
@@ -704,6 +713,15 @@ export function Editor({
             aria-labelledby="form-title"
             className="space-y-4 rounded-[var(--radius-base)] border border-slate-200 bg-white p-4"
           >
+            {/* In the form column, so a message never moves the menu under the pointer (S9e production check). */}
+            {problem ? (
+              <div
+                role="alert"
+                className="rounded-[var(--radius-base)] border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+              >
+                {problem}
+              </div>
+            ) : null}
             <h2 id="form-title" className="text-base font-semibold">
               {selection.kind === 'business'
                 ? 'Business details'

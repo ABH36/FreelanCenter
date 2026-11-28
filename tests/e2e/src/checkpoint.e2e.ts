@@ -449,9 +449,16 @@ test('page settings: unsaved text is flagged, saved before another part opens, a
   await expect(title).toBeVisible();
   await expect(title).toHaveValue('Bad <b> title');
   await expect(status).toHaveText('Unsaved changes');
+  const reason = page.getByRole('alert').filter({ hasText: /HTML markup is not allowed/ });
+  await expect(reason).toBeVisible();
 
-  // Back to the saved text, then Undo restores the title from before this test.
+  // Back to the saved text: the reason goes and the status says so (S9e production check 2026-11-29: the box stayed
+  // and the status was blank).
   await title.fill(`Unsaved ${run}`);
+  await expect(reason).toHaveCount(0);
+  await expect(status).toHaveText('All changes saved');
+
+  // Then Undo restores the title from before this test.
   await nav.getByRole('button', { name: 'Business details' }).click();
   await expect(page.getByRole('heading', { name: 'Business details', level: 2 })).toBeVisible({
     timeout: 30_000,
