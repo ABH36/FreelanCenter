@@ -6,7 +6,7 @@
  * the whole SiteConfig and undoable like any other change. Buttons, not drag and drop: everything works from the
  * keyboard (FR-BLD-08).
  */
-import { useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { SEO_TEXT_LIMITS, findDemoSeo, replaceDemoSeo } from '@platform/schema/seo-demo';
 import type { DraftView } from '@platform/workspaces';
 import { humanize } from './schema-form';
@@ -290,6 +290,20 @@ export function AddSection({
   );
 }
 
+/**
+ * P3 S9e (DG-40 (a)): the page settings save with a button, not by themselves. A form with text that is not saved yet
+ * registers how to save it, so the editor can say "Unsaved changes", save it before another part opens, and warn
+ * before the page is left. `null` unregisters (saved, reverted or unmounted).
+ */
+export type RegisterPending = (key: string, save: (() => Promise<boolean>) | null) => void;
+
+function usePendingEdit(register: RegisterPending, key: string, save: (() => Promise<boolean>) | null) {
+  useEffect(() => {
+    register(key, save);
+    return () => register(key, null);
+  }, [register, key, save]);
+}
+
 /** What the site shows when a page has no search title of its own (same rule as the renderer). */
 function fallbackTitle(config: Config, page: Page): string {
   const b = config.business;
@@ -308,12 +322,14 @@ function PageSeo({
   demoName,
   disabled,
   commit,
+  registerPending,
 }: {
   config: Config;
   page: Page;
   demoName: string | null;
   disabled: boolean;
   commit: Commit;
+  registerPending: RegisterPending;
 }) {
   const id = useId();
   const [title, setTitle] = useState(page.seo?.title ?? '');
@@ -321,6 +337,18 @@ function PageSeo({
   const leftovers = findDemoSeo(config, demoName);
   const changed = title !== (page.seo?.title ?? '') || description !== (page.seo?.description ?? '');
   const fallbackDescription = config.business.tagline ?? '';
+  const save = useCallback(
+    () =>
+      commit([
+        {
+          op: 'updatePage',
+          pageId: page.id,
+          seo: { ...page.seo, title: title.trim(), description: description.trim() },
+        },
+      ]),
+    [commit, page.id, page.seo, title, description],
+  );
+  usePendingEdit(registerPending, `seo-${page.id}`, changed ? save : null);
   return (
     <section className="space-y-3 rounded-md border border-slate-200 p-3" aria-labelledby={`${id}-seo`}>
       <h3 id={`${id}-seo`} className="text-sm font-semibold">
@@ -350,14 +378,7 @@ function PageSeo({
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!changed) return;
-          void commit([
-            {
-              op: 'updatePage',
-              pageId: page.id,
-              seo: { ...page.seo, title: title.trim(), description: description.trim() },
-            },
-          ]);
+          if (changed) void save();
         }}
       >
         <div className="space-y-1">
@@ -375,8 +396,8 @@ function PageSeo({
             onChange={(e) => setTitle(e.target.value)}
           />
           <p id={`${id}-seo-title-help`} className="text-xs text-slate-600">
-            {title.length}/{SEO_TEXT_LIMITS.title}. Shown in the browser tab and as the headline on Google.
-            Left empty, the site uses the grey text.
+            {title.length}/{SEO_TEXT_LIMITS.title}. Shown in the browser tab and as the headline on Google. If
+            left empty, the site shows: &quot;{fallbackTitle(config, page)}&quot;.
           </p>
         </div>
         <div className="space-y-1">
@@ -396,6 +417,7 @@ function PageSeo({
           />
           <p id={`${id}-seo-description-help`} className="text-xs text-slate-600">
             {description.length}/{SEO_TEXT_LIMITS.description}. The text under the headline on Google.
+            {fallbackDescription ? <> If left empty, the site shows the tagline.</> : null}
           </p>
         </div>
         <button type="submit" className={button} disabled={disabled || !changed}>
@@ -412,6 +434,7 @@ export function PageTools({
   demoName,
   disabled,
   commit,
+  registerPending,
 }: {
   config: Config;
   page: Page;
@@ -419,9 +442,17 @@ export function PageTools({
   demoName: string | null;
   disabled: boolean;
   commit: Commit;
+  /** P3 S9e: lets the editor know about page-settings text that is not saved yet. */
+  registerPending: RegisterPending;
 }) {
   const id = useId();
   const [title, setTitle] = useState(page.title);
+  const renamed = title.trim() !== '' && title !== page.title;
+  const rename = useCallback(
+    () => commit([{ op: 'updatePage', pageId: page.id, title: title.trim() }]),
+    [commit, page.id, title],
+  );
+  usePendingEdit(registerPending, `name-${page.id}`, renamed ? rename : null);
   const index = config.pages.findIndex((p) => p.id === page.id);
   const home = page.path === '/';
   return (
@@ -430,8 +461,7 @@ export function PageTools({
         className="space-y-1"
         onSubmit={(e) => {
           e.preventDefault();
-          if (title.trim() && title !== page.title)
-            void commit([{ op: 'updatePage', pageId: page.id, title: title.trim() }]);
+          if (renamed) void rename();
         }}
       >
         <label htmlFor={`${id}-title`} className="block text-sm font-medium">
@@ -492,6 +522,7 @@ export function PageTools({
         demoName={demoName}
         disabled={disabled}
         commit={commit}
+        registerPending={registerPending}
       />
     </div>
   );
