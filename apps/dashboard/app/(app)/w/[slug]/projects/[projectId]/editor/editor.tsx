@@ -176,6 +176,21 @@ export function Editor({
   /** P3 S9a: the server runs a newer build than this page; nothing more is sent until a reload. */
   const [stale, setStale] = useState(false);
   const markStale = useCallback(() => setStale(true), []);
+  const staleRef = useRef(stale);
+  staleRef.current = stale;
+
+  /**
+   * P3 S9e (DG-40 (a)): page-settings forms with text not saved yet (they save with a button). While any is
+   * registered the status says "Unsaved changes"; opening another part saves them first; leaving the page warns.
+   */
+  const pendingForms = useRef(new Map<string, () => Promise<boolean>>());
+  const [formsDirty, setFormsDirty] = useState(false);
+  const registerPending = useCallback((key: string, save: (() => Promise<boolean>) | null) => {
+    const forms = pendingForms.current;
+    if (save) forms.set(key, save);
+    else forms.delete(key);
+    setFormsDirty(forms.size > 0);
+  }, []);
   /**
    * P3 S9b (DG-39 (d)): false in the server HTML and until React has hydrated the page. A click before that is lost
    * (React replays early clicks only inside Suspense boundaries), so the menu and the fields stay disabled until the
@@ -333,9 +348,27 @@ export function Editor({
 
   const choose = async (next: Selection) => {
     await flush();
+    // Page settings save with a button: save what is still typed before another part opens. A refused save (the
+    // server says why) keeps the person where the text is. Without editing rights there is nothing to save.
+    if (editable) {
+      for (const save of [...pendingForms.current.values()]) if (!(await save())) return;
+    }
     setErrors({});
     setSelection(next);
   };
+
+  // P3 S9e: the browser asks before the page is left with anything unsaved (an edit waiting for its save, a save in
+  // flight, or page-settings text). Not after a deployment: the reload notice asks for a reload on purpose.
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (staleRef.current) return;
+      if (!pending.current && !saving.current && pendingForms.current.size === 0) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
 
   const reverse = useCallback(
     async (direction: 'undo' | 'redo') => {
@@ -537,7 +570,7 @@ export function Editor({
             Redo
           </button>
           <span aria-live="polite" className="text-sm text-slate-600" data-testid="save-status">
-            {status}
+            {formsDirty && status !== 'Saving…' ? 'Unsaved changes' : status}
           </span>
           <div role="group" aria-label="Preview width" className="ml-auto flex gap-1">
             {(['phone', 'tablet', 'desktop'] as const).map((d) => (
@@ -698,6 +731,7 @@ export function Editor({
             ) : null}
             {selection.kind === 'page' && selectedPage ? (
               <PageTools
+                registerPending={registerPending}
                 key={`page-${selectedPage.id}-${selectedPage.title}`}
                 config={config}
                 page={selectedPage}

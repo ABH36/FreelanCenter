@@ -406,6 +406,62 @@ test('the editor menu answers the first click right after the page loads', async
   }
 });
 
+// P3 S9e (DG-40 (a)): the page settings save with a button. Text not saved yet says "Unsaved changes", is saved when
+// another part opens (a refused save keeps the person there), and leaving the page asks first.
+test('page settings: unsaved text is flagged, saved before another part opens, and leaving asks first', async () => {
+  test.setTimeout(120_000);
+  const page = a.page;
+  await page.goto(`/w/${a.slug}/projects/${projectId}/editor`);
+  const nav = page.getByRole('navigation', { name: 'Site parts' });
+  const status = page.getByTestId('save-status');
+  // Whether the page would ask before it is left (the browser shows its own "Leave site?" question).
+  const asksBeforeLeaving = () =>
+    page.evaluate(() => {
+      const event = new Event('beforeunload', { cancelable: true });
+      (globalThis as unknown as EventTarget).dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+
+  await nav.getByRole('button', { name: 'Home page settings' }).click();
+  const title = page.getByRole('textbox', { name: 'Search title' });
+  await expect(title).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByText(/If left empty, the site shows: "/)).toBeVisible();
+  const before = await title.inputValue();
+  expect(await asksBeforeLeaving()).toBe(false);
+
+  await title.fill(`Unsaved ${run}`);
+  await expect(status).toHaveText('Unsaved changes');
+  expect(await asksBeforeLeaving()).toBe(true);
+
+  // Opening another part saves it first.
+  await nav.getByRole('button', { name: 'Business details' }).click();
+  await expect(page.getByRole('heading', { name: 'Business details', level: 2 })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(status).toHaveText('All changes saved', { timeout: 30_000 });
+  expect(await asksBeforeLeaving()).toBe(false);
+  await nav.getByRole('button', { name: 'Home page settings' }).click();
+  await expect(title).toHaveValue(`Unsaved ${run}`);
+
+  // A text the server refuses is not saved and the page settings stay open.
+  await title.fill('Bad <b> title');
+  await nav.getByRole('button', { name: 'Business details' }).click();
+  await expect(title).toBeVisible();
+  await expect(title).toHaveValue('Bad <b> title');
+  await expect(status).toHaveText('Unsaved changes');
+
+  // Back to the saved text, then Undo restores the title from before this test.
+  await title.fill(`Unsaved ${run}`);
+  await nav.getByRole('button', { name: 'Business details' }).click();
+  await expect(page.getByRole('heading', { name: 'Business details', level: 2 })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(status).toHaveText(/^Undone/, { timeout: 30_000 });
+  await nav.getByRole('button', { name: 'Home page settings' }).click();
+  await expect(title).toHaveValue(before);
+});
+
 // P3 S4 (FR-BLD-03): sections and pages. Every change is one validated, undoable change set.
 test('A adds, duplicates, moves, hides and deletes a section, and adds, deletes and restores a page', async () => {
   test.setTimeout(240_000);
