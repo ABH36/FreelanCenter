@@ -20,6 +20,9 @@ updates:
         patterns: ['better-auth', '@better-auth/*']
       minor-and-patch:
         update-types: [minor, patch]
+        # The first-match rule above did not hold: PR #111 (2026-11) put better-auth 1.7.18 in this group and failed
+        # the ADR-006 pin test. Excluding it here keeps it out explicitly.
+        exclude-patterns: ['better-auth', '@better-auth/*']
     ignore:
       # The runtime is Node 22 (.nvmrc, engines). Node type definitions follow the runtime major, never run ahead.
       - dependency-name: '@types/node'
