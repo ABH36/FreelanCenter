@@ -62,6 +62,7 @@ Owners, admins and editors write; viewers read. Writes need a writable workspace
   - Each page has an "Add section" button.
   - The page settings can rename, move and delete a page.
   - P3 S9d (DG-40): the page settings also hold the page's search title (70) and description (200), shown in the browser tab and in search results; left empty, the site uses the business name (home) or "page | business". When any page still names the template's sample business, a button replaces it with the business name on every page in one undoable change (`replaceDemoSeo`, `@platform/schema/seo-demo`). `getDraft` returns `demoBusinessName` (the catalogue template's business name).
+  - P3 S9e (DG-40 (a)): page-settings text (page name, search title and description) saves with a button, so while any is not saved the status reads "Unsaved changes"; opening another part of the editor saves it first (a refused save shows why and keeps the page settings open); and the browser asks before the page is left while anything is unsaved (not after a deployment, where the reload notice asks for a reload).
   - "Add page" adds a page whose address is made from its name and kept unique.
   - These controls are buttons, not drag and drop, so they work from the keyboard.
   - Changing a section's block type is not offered; you add a new section instead.
