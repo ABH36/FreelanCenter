@@ -21,7 +21,7 @@
     "@platform/providers": "workspace:*",
     "@platform/schema": "workspace:*",
     "@platform/ui": "workspace:*",
-    "@sentry/nextjs": "11.12.0",
+    "@sentry/nextjs": "11.16.0",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",

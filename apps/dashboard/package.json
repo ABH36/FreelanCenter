@@ -23,7 +23,7 @@
     "@platform/schema": "workspace:*",
     "@platform/ui": "workspace:*",
     "@platform/workspaces": "workspace:*",
-    "@sentry/nextjs": "11.12.0",
+    "@sentry/nextjs": "11.16.0",
     "better-auth": "1.7.14",
     "next": "16.4.6",
     "react": "19.3.1",
