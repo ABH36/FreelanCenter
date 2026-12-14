@@ -14,9 +14,9 @@
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "devDependencies": {
-    "@types/node": "^22.20.5"
+    "@types/node": "^22.20.7"
   },
   "dependencies": {
-    "inngest": "4.26.2"
+    "inngest": "4.27.0"
   }
 }
