@@ -3,7 +3,7 @@
 # Usage (repo root, Git Bash/Linux/macOS):  bash tests/quality/scripts/visual-baselines.sh [update|check]
 set -euo pipefail
 MODE="${1:-update}"
-IMAGE="mcr.microsoft.com/playwright:v1.64.1-noble"
+IMAGE="mcr.microsoft.com/playwright:v1.65.2-noble"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 (cd "$ROOT/tests/quality" && pnpm build:server)
 MSYS_NO_PATHCONV=1 docker run --rm --ipc=host -v "$ROOT:/repo:ro" -v "$ROOT/tests/quality/src/__screenshots__:/out" "$IMAGE" bash -c '
@@ -15,6 +15,6 @@ MSYS_NO_PATHCONV=1 docker run --rm --ipc=host -v "$ROOT:/repo:ro" -v "$ROOT/test
   cp -r /repo/apps/sites/public $W/apps/sites/public
   cd $W/tests/quality
   [ -d /out ] && [ "'"$MODE"'" = check ] && cp -r /out src/__screenshots__ || true
-  npm init -y >/dev/null && npm i --silent @playwright/test@1.64.1
+  npm init -y >/dev/null && npm i --silent @playwright/test@1.65.2
   if [ "'"$MODE"'" = update ]; then npx playwright test --grep @visual --update-snapshots; cp -r src/__screenshots__/. /out/; else npx playwright test --grep @visual; fi
 '

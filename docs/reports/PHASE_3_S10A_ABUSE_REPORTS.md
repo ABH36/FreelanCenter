@@ -36,15 +36,16 @@ From the approved plan:
 
 ## 5. Tests and evidence
 
-| Suite                                                                                                                                                             | Result  |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `packages/db` `abuse-reports.test.ts` (new: filing, unknown host, invalid input, the 30-per-hour cap, no direct access, admin list/close/audit, step-up refusals) | 8/8     |
-| `apps/sites` unit (13 new in `report.test.ts`: page, CSP, Turnstile, cross-site, honeypot, limits, captcha, database cap, footer link, unknown host)              | 121/121 |
-| `db:verify` (local)                                                                                                                                               | 53/53   |
-| Database integration (full)                                                                                                                                       | 188/188 |
-| Workspaces integration                                                                                                                                            | 246/246 |
-| Isolation suite (new probes for the two admin functions)                                                                                                          | 402/402 |
-| E2E (the live site links the report page; a report is filed)                                                                                                      | 25/25   |
+| Suite                                                                                                                                                                                                                                                | Result  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `packages/db` `abuse-reports.test.ts` (new: filing, unknown host, invalid input, the 30-per-hour cap, no direct access, admin list/close/audit, step-up refusals)                                                                                    | 8/8     |
+| `apps/sites` unit (13 new in `report.test.ts`: page, CSP, Turnstile, cross-site, honeypot, limits, captcha, database cap, footer link, unknown host)                                                                                                 | 121/121 |
+| Visual regression baselines (CI Linux image, regenerated with `tests/quality/scripts/visual-baselines.sh`, now pinned to Playwright 1.65.2 like the project): every page is 63-66 px taller for the footer link, width unchanged; `check` mode 12/12 | 12/12   |
+| `db:verify` (local)                                                                                                                                                                                                                                  | 53/53   |
+| Database integration (full)                                                                                                                                                                                                                          | 188/188 |
+| Workspaces integration                                                                                                                                                                                                                               | 246/246 |
+| Isolation suite (new probes for the two admin functions)                                                                                                                                                                                             | 402/402 |
+| E2E (the live site links the report page; a report is filed)                                                                                                                                                                                         | 25/25   |
 
 ## 6. CI-equivalent (local, 2026-12-23)
 
