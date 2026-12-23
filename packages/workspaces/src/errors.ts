@@ -40,6 +40,8 @@ export type WorkspaceErrorCode =
   | 'ASSETS_NOT_CONFIGURED'
   | 'ASSET_LIMIT'
   | 'ASSET_NOT_READY'
+  // P3 S9c: hourly upload limit per workspace (abuse baseline, DG-37 (e)).
+  | 'UPLOAD_RATE_LIMITED'
   // P3 S7a: publishing.
   | 'PREFLIGHT_BLOCKED'
   | 'NOT_PUBLISHED'
@@ -52,6 +54,7 @@ export type WorkspaceErrorCode =
   | 'APPROVAL_REQUIRED';
 
 const MESSAGES: Record<WorkspaceErrorCode, string> = {
+  UPLOAD_RATE_LIMITED: 'You have uploaded many images recently. Try again in an hour.',
   NOT_FOUND: 'Not found.',
   FORBIDDEN: 'You do not have permission to do that in this workspace.',
   INVALID_INPUT: 'Check the highlighted fields.',

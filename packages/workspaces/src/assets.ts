@@ -32,6 +32,11 @@ import { createScopedRunner, parse, requireId } from './scoped';
 
 export const ASSET_LIMITS = {
   perProject: 200,
+  /**
+   * P3 S9c (DG-37 (e); Owner 2026-11-29): new images (uploads and crops) per workspace per hour. Each one costs a
+   * decode and four encodes on the server. Counted in the database, so the limit holds whatever else is down.
+   */
+  perWorkspacePerHour: 100,
   uploadUrlSeconds: 600,
   maxBytes: IMAGE_LIMITS.maxBytes,
   altMax: 200,
@@ -141,6 +146,14 @@ export interface AssetServiceDeps {
 
 export function createAssetService(deps: AssetServiceDeps) {
   const { command, query } = createScopedRunner(deps.db, deps.logger);
+
+  /** P3 S9c: refuses a new image once the workspace made `perWorkspacePerHour` in the last hour (uploads and crops). */
+  async function withinHourlyLimit(tx: Tx, workspaceId: string): Promise<void> {
+    const made = await tx.asset.count({
+      where: { workspaceId, createdAt: { gt: new Date(Date.now() - 3_600_000) } },
+    });
+    if (made >= ASSET_LIMITS.perWorkspacePerHour) throw new WorkspaceError('UPLOAD_RATE_LIMITED');
+  }
 
   function storage(): ObjectStorage {
     const s = deps.storage();
@@ -293,6 +306,7 @@ export function createAssetService(deps: AssetServiceDeps) {
         async (tx, scope) => {
           const p = await project(tx, input.projectId);
           if (p.status === 'archived') throw new WorkspaceError('ARCHIVED');
+          await withinHourlyLimit(tx, scope.workspaceId);
           const storageToken = randomBytes(16).toString('base64url');
           const row = await tx.asset.create({
             data: {
@@ -460,6 +474,7 @@ export function createAssetService(deps: AssetServiceDeps) {
         input.workspaceId,
         { action: 'asset.crop_started', capability: 'draft.edit' },
         async (tx, scope) => {
+          await withinHourlyLimit(tx, scope.workspaceId);
           const made = await tx.asset.create({
             data: {
               workspaceId: scope.workspaceId,
