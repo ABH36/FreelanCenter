@@ -1,6 +1,6 @@
 # Phase 3, slice S10a: abuse reports (FR-ABU-01)
 
-**Status:** built on `feat/p3-s10a-abuse-reports`; tests in section 5; **awaiting the Owner's approval**. The live migration needs a separate OK before the merge. **Date:** 2026-12-23 · **Requirements:** FR-ABU-01 (report-abuse link on every platform-hosted site; queue in admin; SLA-based takedown), SEC-17 (admin actions with step-up and audit), SEC-05 (no personal data in logs) · **Modules:** 15, 03, 06 · **Gap:** DG-45 · **Plan approved by the Owner 2026-12-23** ("s10 approve hai or tumari reccomedentation bhi sahi hai okay"): S10a before S10b. **Migration:** `20261223120000_p3_s10a_abuse_reports`.
+**Status:** built on `feat/p3-s10a-abuse-reports`; tests in section 5; **approved by the Owner 2026-12-23** ("S10a approve"); live migration applied 2026-12-23 before the merge, with the Owner's OK (section 8). **Date:** 2026-12-23 · **Requirements:** FR-ABU-01 (report-abuse link on every platform-hosted site; queue in admin; SLA-based takedown), SEC-17 (admin actions with step-up and audit), SEC-05 (no personal data in logs) · **Modules:** 15, 03, 06 · **Gap:** DG-45 · **Plan approved by the Owner 2026-12-23** ("s10 approve hai or tumari reccomedentation bhi sahi hai okay"): S10a before S10b. **Migration:** `20261223120000_p3_s10a_abuse_reports`.
 
 ## 1. Why
 
@@ -54,9 +54,17 @@ Branch `feat/p3-s10a-abuse-reports` on `7932b87`. `prettier --check` on every ch
 
 None for this slice. Cloudflare Turnstile is free. S10b's Google Web Risk check stays off until the Owner sets up a Google Cloud project: 100,000 lookups a month are free, then $0.50 per 1,000, and a billing account is likely needed.
 
-## 8. Live migration
+## 8. Live migration (2026-12-23, Owner-approved, before the merge)
 
-`20261223120000_p3_s10a_abuse_reports` must be applied to the live database before this branch is merged, with the Owner's OK. The steps are the same as in the S8b report: pre-check, `prisma migrate deploy`, `db:verify --target env`, `test:live`.
+The Owner approved the live migration ("Live database migration: yes meri okay hai") and the slice ("S10a approve") on 2026-12-23. As with S8a and S8b, the migration ran **before** the merge, while production still served `main`. It only adds objects (two types, one table, three functions, grants), so the code on production kept working. The run was from the developer machine against the Supabase project as `migrator`. No secret, host name or user data was printed or stored.
+
+| Step                                                     | Result                                                                                                                                                                                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read-only pre-check (read-only transaction, rolled back) | role `migrator`, not superuser, no BYPASSRLS, remote host; 16 migrations, none unfinished or rolled back, latest S8b; S10a not recorded; neither the table nor the types present                                          |
+| `prisma migrate deploy` (`DB_TARGET=env`)                | applied `20261223120000_p3_s10a_abuse_reports`                                                                                                                                                                            |
+| `db:verify --target env`                                 | **53 passed, 0 failed** (new: the three definer functions, `submit_abuse_report` the only new `app_public` function, the two admin functions for `app_admin` only, `app_public` and `app_user` denied on `abuse_reports`) |
+| `test:live`                                              | two runs: 6 passed, 1 skipped (unchanged)                                                                                                                                                                                 |
+| Post-check (read-only)                                   | 17 migrations, none unfinished, latest S10a; the table exists                                                                                                                                                             |
 
 ## 9. Open items
 
