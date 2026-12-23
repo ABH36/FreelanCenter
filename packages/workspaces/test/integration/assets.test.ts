@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { uuidv7 } from '@platform/db';
 import { LOCAL_ASSET_STORAGE } from '@platform/db/testing';
 import { createS3Storage } from '@platform/providers';
-import { assetIdsIn, createAssetService, uploadKey } from '../../src/assets';
+import { ASSET_LIMITS, assetIdsIn, createAssetService, uploadKey } from '../../src/assets';
 import { WorkspaceError } from '../../src/errors';
 import { closeAll, db, projects, workspaceWith } from '../harness';
 
@@ -204,6 +204,31 @@ describe('upload, finish, list (FR-BLD-05)', () => {
     );
     expect((await assets.renderAssets(b.editor, b.ws.id, b.projectId, [assetId])).size).toBe(0);
   });
+});
+
+describe('abuse baseline (P3 S9c, DG-37 (e))', () => {
+  it('a workspace gets 100 new images an hour; the next request is refused, other workspaces are not affected', async () => {
+    const a = await setup();
+    const b = await setup();
+    const request = (s: Awaited<ReturnType<typeof setup>>) =>
+      code(
+        assets.requestUpload(s.editor, {
+          workspaceId: s.ws.id,
+          projectId: s.projectId,
+          fileName: 'a.jpg',
+          contentType: 'image/jpeg',
+          size: 100,
+        }),
+      );
+    const results = [];
+    for (let i = 0; i < ASSET_LIMITS.perWorkspacePerHour; i++) results.push(await request(a));
+    expect(results.every((r) => r === 'ok')).toBe(true);
+    expect(await request(a)).toBe('UPLOAD_RATE_LIMITED');
+    expect(new WorkspaceError('UPLOAD_RATE_LIMITED').message).toBe(
+      'You have uploaded many images recently. Try again in an hour.',
+    );
+    expect(await request(b)).toBe('ok');
+  }, 180_000);
 });
 
 describe('crop (S6 part 2)', () => {

@@ -516,16 +516,43 @@ describe('helpers', () => {
     expect(ipHash('k', '1.2.3.4')).not.toContain('1.2.3.4');
   });
 
-  it('the rate limiter fails open when its store is down', async () => {
-    const broken = {
-      name: 'broken',
+  it('P3 S9c (DG-37 (e)): when its store is down the limiter keeps the limits in memory and reports it once a minute', async () => {
+    let up = false;
+    let store = 0;
+    const flaky = {
+      name: 'flaky',
       get: async () => null,
       set: async () => undefined,
       del: async () => 0,
       incr: async () => {
-        throw new Error('down');
+        if (!up) throw new Error('down');
+        return ++store;
       },
     };
-    expect(await createRateLimiter(broken, logger).allow('k', 1, 60)).toBe(true);
+    let clock = 0;
+    const alerts: string[] = [];
+    const errors: string[] = [];
+    const log = {
+      debug() {},
+      info() {},
+      warn() {},
+      fatal() {},
+      error: (event: string) => void errors.push(event),
+    } as never;
+    const limiter = createRateLimiter(flaky, log, { now: () => clock, alert: (m) => void alerts.push(m) });
+    // Store down: the limit still holds (2 per window here), it is not open.
+    expect(await limiter.allow('k', 2, 60)).toBe(true);
+    expect(await limiter.allow('k', 2, 60)).toBe(true);
+    expect(await limiter.allow('k', 2, 60)).toBe(false);
+    // Reported once, not on every request; again after a minute.
+    expect(alerts).toHaveLength(1);
+    expect(errors).toEqual(['sites.review.rate_limit_store_down']);
+    clock += 61_000;
+    await limiter.allow('other', 2, 60);
+    expect(alerts).toHaveLength(2);
+    // Store back: it counts again.
+    up = true;
+    expect(await limiter.allow('k', 2, 60)).toBe(true);
+    expect(store).toBe(1);
   });
 });

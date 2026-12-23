@@ -1,6 +1,6 @@
 # Phase 3, slice S9e: page settings polish from the S9d production check
 
-**Status:** approved by the Owner 2026-11-29 ("okay i approve"); merged as PR #114 (`1f23571`); production check 2026-11-29 (section 9) found one follow-up, fixed on `fix/p3-s9e-refused-save-reset` (section 10). **Date:** 2026-11-28 · **Requirements:** FR-BLD-06 (edits are saved, nothing is lost silently), FR-BLD-01/02 · **Module:** 05 · **Gap:** DG-40 (a) · **Plan approved by the Owner 2026-11-28** ("S9e approve hai okay"). **Migration:** none; editor only, no server change.
+**Status:** approved by the Owner 2026-11-29 ("okay i approve"); merged as PR #114 (`1f23571`); the production check found one follow-up, fixed in PR #116 (`3951fb3`); **step 7 passed on recheck 2026-11-29** (section 11). Closed. **Date:** 2026-11-28 · **Requirements:** FR-BLD-06 (edits are saved, nothing is lost silently), FR-BLD-01/02 · **Module:** 05 · **Gap:** DG-40 (a) · **Plan approved by the Owner 2026-11-28** ("S9e approve hai okay"). **Migration:** none; editor only, no server change.
 
 ## 1. Why
 
@@ -70,3 +70,16 @@ PR #114 was merged as `1f23571` with the Owner's OK. The production deploy check
 - **Step 7:** a refused save leaves the status blank and its reason on screen. When the page-settings text is back to what is saved, nothing else waits and the status is still that blank, the editor now clears the reason and says "All changes saved". The check runs after the current effects (a microtask): a form re-registers on every keystroke, and the first version of this fix took that brief empty registry for "nothing unsaved" and hid the reason of a refused save (caught by the E2E test before any push).
 - **Layout:** the editor's message box moved from above the menu into the form column, so a message never moves the menu under the pointer.
 - **E2E:** the S9e test now checks that the reason disappears and the status reads "All changes saved" once the text is back to what is saved.
+
+## 11. Recheck of step 7 (2026-11-29, Chrome extension, Owner-run)
+
+After PR #116 was merged (`3951fb3`; deploy check run 46189566021 passed, health 200), step 7 was run again on "S8b Check".
+
+| Check                                       | Result                                                                                  |
+| ------------------------------------------- | --------------------------------------------------------------------------------------- |
+| "<b>" in the title, then "Business details" | pass: page settings stay open; "Unsaved changes"; "HTML markup is not allowed in text"  |
+| "<b>" removed                               | pass: the red message disappears at once and the status reads "All changes saved"       |
+| "Business details"                          | pass: opens; "All changes saved"; no old error; the leave-warning check returns `false` |
+| Final title                                 | pass: "S8b Check Gym                                                                    | Gym and personal training" (nothing was saved) |
+| Layout                                      | pass: the message shows in the form column above "Page: Home"; the menu no longer moves |
+| Console                                     | pass: only the two known extension entries                                              |
