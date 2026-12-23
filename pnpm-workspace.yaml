@@ -27,12 +27,14 @@ allowBuilds:
 # while the security advisory's claimed patched release (3.0.4) is not published. Core ESLint/TypeScript
 # architecture rules remain enforced; restore Next-specific lint rules once an audited compatible release exists.
 overrides:
-  mysql2: '>=3.23.1' # GHSA-3f6p-5ww8-9rcr (high), GHSA-rgwj-5xj2-c3m3 (moderate)
+  mysql2: '>=3.25.0' # GHSA-3f6p-5ww8-9rcr (high), GHSA-rgwj-5xj2-c3m3 (moderate); GHSA-f763-mv98-7rv9 (high, 3.24.7 never shipped stable). DG-43
   deepmerge-ts: '>=8.0.0' # stack exhaustion on recursive graphs (high)
   source-map-js: '>=1.2.2' # GHSA-68fv-2mgg-jv7q (high)
   sharp: '>=0.35.5' # GHSA-wq5f-xc86-pv6w (high)
   fast-uri: '>=3.1.9' # GHSA moderate/low x4 (scheme spoofing, host confusion); via the Prisma CLI's local dev server
-  vite: '>=8.3.3' # GHSA-587h-7wmj-h5pm (high); dev-only, pulled in by vitest
+  vite: '>=8.3.7' # GHSA-587h-7wmj-h5pm (high), GHSA-p4f5-76q4-ffq7 (critical); dev-only, pulled in by vitest. DG-43
+  cross-spawn: '^7.1.1' # GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f (high); Windows only, via eslint (dev). DG-43
+  ws: '^8.23.0' # GHSA-37g9-w4hg-h9qr (high); via lighthouse > puppeteer-core in tests/quality (dev). DG-43
   effect: '^3.22.1' # GHSA-7589-6fvf-x4pw (high, ReDoS in Schema.TemplateLiteral); via prisma > @prisma/config. DG-41
 
 # Audit exceptions: one advisory per entry, each with a reason and a gap-register line, removed as soon as a
@@ -43,3 +45,7 @@ auditConfig:
     # only in build and dev tooling (@sentry/nextjs build plugin, eslint, vite/vitest) on our own fixed globs;
     # no request path passes user input to it. DG-38.
     - GHSA-fc5q-39xc-vjpf
+    # better-auth <1.7.16: phone numbers can be claimed before verification (high). Only the phone-number plugin is
+    # affected; the platform uses twoFactor and captcha only (packages/auth/src/auth.ts). ADR-006 pins 1.7.14 until the
+    # verified upgrade (DG-42), which removes this entry. Owner-approved 2026-12-23. DG-43.
+    - GHSA-q747-mqgr-4gh7
