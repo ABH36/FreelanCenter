@@ -51,6 +51,20 @@ const consoleCalls = (p: AdminPrincipal): Array<[string, () => Promise<unknown>]
         null,
       ),
   ],
+  // P3 S10a: the abuse report queue.
+  [
+    'admin_list_abuse_reports',
+    () => console_.listAbuseReports(p, { status: null, before: null, limit: 5 }, null),
+  ],
+  [
+    'admin_resolve_abuse_report',
+    () =>
+      console_.resolveAbuseReport(
+        p,
+        { reportId: '00000000-0000-7000-8000-000000000000', status: 'dismissed', note: 'isolation probe' },
+        null,
+      ),
+  ],
 ];
 
 const victimStatus = async () =>

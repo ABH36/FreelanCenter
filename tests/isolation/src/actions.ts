@@ -116,6 +116,12 @@ export const SERVER_ACTIONS: Record<string, ActionRegistration> = {
     noSelector:
       'platform-admin action across workspaces by design; the workspace id is a target, not a tenant selector, and every call needs a stepped-up admin session (probed in admin.test.ts)',
   },
+  // P3 S10a: abuse reports are platform records, not tenant data.
+  resolveAbuseReportAction: {
+    service: 'resolveAbuseReport',
+    noSelector:
+      'platform-admin action on a platform record (an abuse report); the report id is a target, not a tenant selector, and every call needs a stepped-up admin session (probed in admin.test.ts)',
+  },
 };
 
 /** Server-rendered routes that resolve a browser-supplied selector (not actions, probed the same way). */

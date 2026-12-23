@@ -34,6 +34,8 @@ interface SitesRuntime {
     'addReviewComment' | 'approveReviewVersion' | 'getReviewThread' | 'getReviewApproval'
   >;
   limiter: RateLimiter;
+  /** P3 S10a: a visitor's report about a hosted site (app.submit_abuse_report). */
+  submitAbuseReport: PublicDatabase['submitAbuseReport'];
   ready: Promise<void>;
 }
 
@@ -66,6 +68,7 @@ function build(): SitesRuntime {
       getReviewApproval: (link, version) => db.getReviewApproval(link, version),
     },
     limiter: createRateLimiter(store, logger),
+    submitAbuseReport: (input) => db.submitAbuseReport(input),
     ready: db.verifyRole(),
   };
   runtime.ready.catch((error: unknown) => {

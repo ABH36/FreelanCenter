@@ -939,3 +939,56 @@ model ReviewApproval {
   @@map("review_approvals")
   @@schema("app")
 }
+
+// ===================================================================================== P3 S10a: abuse reports
+// FR-ABU-01 (plan approved by the Owner 2026-12-23): a "Report abuse" link on every hosted site files a report here
+// through app.submit_abuse_report (app_public); platform admins read and resolve them through the admin console
+// functions. No tenant role reads this table. The reported workspace and project are kept as `reported_*` ids without
+// foreign keys (not `workspace_id`: this is not tenant data), so a report outlives a deleted workspace.
+
+enum AbuseCategory {
+  phishing
+  malware
+  scam
+  copyright
+  other
+
+  @@map("abuse_category")
+  @@schema("app")
+}
+
+enum AbuseStatus {
+  open
+  dismissed
+  actioned
+
+  @@map("abuse_status")
+  @@schema("app")
+}
+
+model AbuseReport {
+  id                  String        @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  hostname            String
+  pagePath            String        @map("page_path")
+  /// The reported site's workspace and project (platform record, not tenant data: no foreign keys).
+  reportedWorkspaceId String?       @map("reported_workspace_id") @db.Uuid
+  reportedProjectId   String?       @map("reported_project_id") @db.Uuid
+  category            AbuseCategory
+  details             String
+  /// Optional reporter address (personal data, data-classification.md); shown masked in the admin console.
+  reporterEmail       String?       @map("reporter_email")
+  /// Keyed hash of the reporter's IP (abuse investigation only); never the address.
+  ipHash              String?       @map("ip_hash")
+  /// `visitor` (the report form) or `system` (P3 S10b publish checks).
+  source              String        @default("visitor")
+  status              AbuseStatus   @default(open)
+  resolvedBy          String?       @map("resolved_by") @db.Uuid
+  resolvedAt          DateTime?     @map("resolved_at") @db.Timestamptz(6)
+  resolutionNote      String?       @map("resolution_note")
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([hostname, createdAt(sort: Desc)])
+  @@map("abuse_reports")
+  @@schema("app")
+}

@@ -37,6 +37,8 @@ export interface DocumentInput {
   readonly assetUrl?: RenderContext['assetUrl'];
   readonly leadForm?: RenderContext['leadForm'];
   readonly platformBadge?: RenderContext['platformBadge'];
+  /** P3 S10a: the "Report abuse" link (live sites only). */
+  readonly abuseReport?: RenderContext['abuseReport'];
   readonly onBlockError?: (info: BlockErrorInfo) => void;
   readonly registry?: BlockRegistry;
   /** Force `noindex` (staging, suspended, review). Non-public modes are always noindex. */
@@ -171,6 +173,7 @@ export function renderDocument(input: DocumentInput): DocumentResult {
       ...(input.assetUrl ? { assetUrl: input.assetUrl } : {}),
       ...(input.leadForm !== undefined ? { leadForm: input.leadForm } : {}),
       ...(input.platformBadge !== undefined ? { platformBadge: input.platformBadge } : {}),
+      ...(input.abuseReport !== undefined ? { abuseReport: input.abuseReport } : {}),
       ...(input.onBlockError ? { onBlockError: input.onBlockError } : {}),
     });
     const { business, theme } = config;

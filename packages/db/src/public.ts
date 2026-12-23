@@ -54,6 +54,22 @@ export type ReviewWriteResult =
   | 'invalid'
   | 'limit';
 
+/** P3 S10a (FR-ABU-01): the categories a visitor can report a hosted site for. */
+export const ABUSE_CATEGORIES = ['phishing', 'malware', 'scam', 'copyright', 'other'] as const;
+export type AbuseCategory = (typeof ABUSE_CATEGORIES)[number];
+
+export interface AbuseReportInput {
+  hostname: string;
+  pagePath: string;
+  category: AbuseCategory;
+  details: string;
+  reporterEmail: string | null;
+  ipHash: string | null;
+}
+
+/** 'limited': the database's own cap of 30 reports per host per hour was reached. */
+export type AbuseReportResult = 'ok' | 'invalid' | 'limited';
+
 export interface ReviewCommentInput {
   linkId: string;
   versionId: string;
@@ -140,6 +156,8 @@ export interface PublicDatabase {
   getReviewThread(linkId: string, versionId: string): Promise<ReviewThreadEntry[]>;
   /** P3 S8a: who approved this version through this link, and when; null when nobody did. */
   getReviewApproval(linkId: string, versionId: string): Promise<{ name: string; approvedAt: Date } | null>;
+  /** P3 S10a: a visitor's report about a hosted site (FR-ABU-01). */
+  submitAbuseReport(input: AbuseReportInput): Promise<AbuseReportResult>;
   /** Fails unless the connection role is app_public without SUPERUSER or BYPASSRLS. */
   verifyRole(): Promise<void>;
   close(): Promise<void>;
@@ -289,6 +307,18 @@ export function createPublicDatabase(options: PublicDatabaseOptions): PublicData
         };
       }
       return { status: row.status as 'revoked' | 'expired' | 'unavailable', sender: row.sender };
+    },
+
+    async submitAbuseReport(input) {
+      const { rows } = await pool.query<{ result: unknown }>(
+        'SELECT app.submit_abuse_report($1, $2, $3::app.abuse_category, $4, $5, $6) AS result',
+        [input.hostname, input.pagePath, input.category, input.details, input.reporterEmail, input.ipHash],
+      );
+      const result = rows[0]?.result;
+      if (result !== 'ok' && result !== 'invalid' && result !== 'limited') {
+        throw new Error('app.submit_abuse_report returned an unexpected result');
+      }
+      return result;
     },
 
     async addReviewComment(input) {

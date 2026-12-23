@@ -279,9 +279,12 @@ describe('functions', () => {
       'add_review_comment',
       'admin_console_state',
       'admin_get_workspace',
+      // P3 S10a: the abuse report queue.
+      'admin_list_abuse_reports',
       'admin_list_audit',
       'admin_list_users',
       'admin_list_workspaces',
+      'admin_resolve_abuse_report',
       'admin_set_workspace_status',
       'admin_step_up_begin',
       'admin_step_up_finish',
@@ -310,6 +313,8 @@ describe('functions', () => {
       'resolve_host',
       // P3 S8b: AFTER INSERT trigger on staging_links (Draft -> In review as the system).
       'staging_links_review_status',
+      // P3 S10a: a visitor files an abuse report.
+      'submit_abuse_report',
       'workspace_has_members',
       'workspace_members',
       'workspace_writable',
@@ -347,6 +352,8 @@ describe('functions', () => {
       'admin_list_users',
       'admin_list_audit',
       'admin_set_workspace_status',
+      'admin_list_abuse_reports',
+      'admin_resolve_abuse_report',
     ]) {
       expect(await executors(fn), fn).toEqual(['app_admin']);
     }
@@ -366,7 +373,7 @@ describe('functions', () => {
         WHERE n.nspname IN ('app', 'identity') AND has_function_privilege('app_admin', p.oid, 'EXECUTE')`,
     );
     expect(adminFns.every((r) => String(r.proname).startsWith('admin_'))).toBe(true);
-    expect(adminFns).toHaveLength(8);
+    expect(adminFns).toHaveLength(10);
     expect(await executors('record_platform_audit')).toEqual(['app_auth']);
     expect(await executors('operator_grant_platform_admin')).toEqual(['migrator']);
     expect(await executors('operator_revoke_platform_admin')).toEqual(['migrator']);
@@ -394,6 +401,8 @@ describe('functions', () => {
       expect(await executors(fn), fn).toEqual(['app_public']);
     }
     expect(await executors('review_link_target')).toEqual([]);
+    // P3 S10a: a visitor files an abuse report; only the visitor role.
+    expect(await executors('submit_abuse_report')).toEqual(['app_public']);
     expect(await executors('operator_publish_builtin_template')).toEqual(['migrator']);
     expect(await executors('operator_archive_builtin_template')).toEqual(['migrator']);
     const { rows: publicFns } = await admin.query(
@@ -412,6 +421,7 @@ describe('functions', () => {
       'list_catalog_templates',
       'preview_link_sender',
       'resolve_host',
+      'submit_abuse_report',
     ]);
     expect(await executors('workspace_writable')).toEqual(['app_user']);
     // S5: membership role helpers, invitation acceptance/preview, the member directory and the slug list.

@@ -648,6 +648,8 @@ export const NON_TENANT_RELATIONS: Record<string, string> = {
     'platform role grants; no app_user grant or policy; written by operator definer functions',
   'app.admin_step_ups':
     'admin console step-ups (P1 S8), bound to a platform admin and a session; no application role has a grant or policy; written and read only by the app_admin definer functions',
+  'app.abuse_reports':
+    'P3 S10a abuse reports about hosted sites; a platform record (it keeps the reported workspace id for the admin queue, without a foreign key); no app_user or app_public grant or policy (db:verify asserts app_user is denied); filed by app.submit_abuse_report and read or closed only by the app_admin definer functions',
   'identity.users': 'Better Auth (app_auth only); a user spans workspaces through memberships',
   'identity.sessions': 'Better Auth (app_auth only)',
   'identity.accounts': 'Better Auth (app_auth only)',

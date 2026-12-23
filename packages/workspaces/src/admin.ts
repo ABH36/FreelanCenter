@@ -7,7 +7,12 @@
  * service validates input, turns database refusals into typed errors and dispatches the suspension's host-cache
  * invalidations after commit. The principal (user id + session id) always comes from the server-side session.
  */
-import { type AdminDatabase, type AdminPrincipal, type AdminWorkspaceStatus } from '@platform/db/admin';
+import {
+  type AdminAbuseStatus,
+  type AdminDatabase,
+  type AdminPrincipal,
+  type AdminWorkspaceStatus,
+} from '@platform/db/admin';
 import { isUuid } from '@platform/db';
 import { type Logger, getLogContext } from '@platform/logger';
 import { WorkspaceError, errorCodes } from './errors';
@@ -16,6 +21,8 @@ import type { Outbox } from './outbox';
 export type { AdminPrincipal } from '@platform/db/admin';
 
 export const ADMIN_PAGE_SIZE = 50;
+/** P3 S10a (FR-ABU-01): a report older than this without a decision is past its review target. */
+export const ABUSE_REPORT_SLA_HOURS = 24;
 export const ADMIN_REASON = { min: 3, max: 500 } as const;
 const TOTP_CODE = /^\d{6}$/;
 const ACTION_FILTER = /^[a-z][a-z0-9_.]{0,99}$/;
@@ -177,6 +184,43 @@ export function createAdminService(deps: AdminServiceDeps) {
         invalidations: outboxIds.length,
       });
       await outbox.dispatch(workspaceId, outboxIds);
+      return { changed };
+    },
+
+    /** P3 S10a (FR-ABU-01): the abuse report queue, newest first; status 'open' (default), a closed one, or 'all'. */
+    async listAbuseReports(p: AdminPrincipal, filters: { status?: unknown; cursor?: unknown } = {}) {
+      const status: AdminAbuseStatus | null =
+        filters.status === 'all'
+          ? null
+          : filters.status === 'dismissed' || filters.status === 'actioned'
+            ? filters.status
+            : 'open';
+      return page(ADMIN_PAGE_SIZE, (limit) =>
+        db.listAbuseReports(p, { status, before: cursorOf(filters.cursor), limit }, correlationId()),
+      );
+    },
+
+    /** P3 S10a: closes an open report as dismissed or actioned, with a reason (audited in the database). */
+    async resolveAbuseReport(
+      p: AdminPrincipal,
+      input: { reportId: unknown; status: unknown; note: unknown },
+    ): Promise<{ changed: boolean }> {
+      const note = text(input.note);
+      const fieldErrors: Record<string, string> = {};
+      if (note.length < ADMIN_REASON.min || note.length > ADMIN_REASON.max) {
+        fieldErrors.note = `Give a reason of ${ADMIN_REASON.min} to ${ADMIN_REASON.max} characters.`;
+      }
+      if (input.status !== 'dismissed' && input.status !== 'actioned')
+        fieldErrors.status = 'Choose a decision.';
+      if (Object.keys(fieldErrors).length) throw new WorkspaceError('INVALID_INPUT', fieldErrors);
+      if (typeof input.reportId !== 'string' || !isUuid(input.reportId))
+        throw new WorkspaceError('NOT_FOUND');
+      const reportId = input.reportId;
+      const status = input.status as 'dismissed' | 'actioned';
+      const changed = await db
+        .resolveAbuseReport(p, { reportId, status, note }, correlationId())
+        .catch(translate);
+      logger?.info('admin.abuse_report.resolved', { userId: p.userId, reportId, status, changed });
       return { changed };
     },
   };

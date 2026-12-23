@@ -138,7 +138,7 @@ export function Header({
 }
 
 export function Footer({ ctx, variant }: { ctx: RenderContext; variant?: 'simple' | 'columns' }) {
-  const { business, navigation, footer, locale, platformBadge } = ctx;
+  const { business, navigation, footer, locale, platformBadge, abuseReport } = ctx;
   const v = variant ?? footer.variant;
   const a = business.address;
   const address = [a?.line1, a?.city, a?.state, a?.postalCode].filter(Boolean).join(', ');
@@ -214,6 +214,14 @@ export function Footer({ ctx, variant }: { ctx: RenderContext; variant?: 'simple
           <Link href={platformBadge.href} external>
             {platformBadge.label}
           </Link>
+        </p>
+      ) : null}
+      {abuseReport ? (
+        <p className="pb-container pb-footer__badge">
+          {/* P3 S10a (FR-ABU-01): the platform's page, outside the site's own paths; never followed by crawlers. */}
+          <a href={abuseReport.href} rel="nofollow">
+            {t(locale, 'reportAbuse')}
+          </a>
         </p>
       ) : null}
     </footer>
