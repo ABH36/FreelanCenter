@@ -11,6 +11,7 @@ import { parseSiteConfig } from '@platform/schema';
 import { normalizeHost } from '@platform/hosting';
 import { type PageKind, pageResponse } from './pages';
 import { type PreviewDeps, servePreview } from './preview';
+import { REPORT_PATH, type ReportDeps, serveReportPage, serveReportPost } from './report';
 import { type StagingDeps, serveStaging, serveStagingPost } from './staging';
 import { LIVE_CACHE_CONTROL, documentResponse, textResponse } from './site-response';
 import type { SiteContent, SiteSource } from './site-source';
@@ -22,6 +23,14 @@ const PAGE_FOR: Record<'placeholder' | 'maintenance' | 'unknown', PageKind> = {
 };
 
 const HOST_HEADER = /^[a-z0-9.-]+(:\d{1,5})?$/;
+
+/** The scheme and authority a visitor uses for a host (local development keeps its port). */
+function originOf(request: Request, hostname: string): { origin: string; local: boolean } {
+  const local = hostname.endsWith('localhost');
+  const rawHost = request.headers.get('host')?.toLowerCase() ?? '';
+  const authority = local && HOST_HEADER.test(rawHost) ? rawHost : hostname;
+  return { origin: `${local ? 'http' : 'https'}://${authority}`, local };
+}
 
 /** A published site: sitemap.xml, robots.txt, or a page of the rendered config (404 page included). */
 function serveSite(
@@ -65,6 +74,8 @@ function serveSite(
     ...(site.assetUrl ? { assetUrl: site.assetUrl } : {}),
     ...(site.leadForm !== undefined ? { leadForm: site.leadForm } : {}),
     ...(site.platformBadge !== undefined ? { platformBadge: site.platformBadge } : {}),
+    // P3 S10a (FR-ABU-01): every hosted site links the platform's report page.
+    abuseReport: { href: `${REPORT_PATH}?page=${encodeURIComponent(path)}` },
     ...(site.noindex ? { noindex: true } : {}),
     onBlockError: (info) => deps.logger.warn('sites.block.error', { ...info }),
   });
@@ -102,11 +113,22 @@ export async function servePost(
     logger: Logger;
     preview?: () => Promise<PreviewDeps | null>;
     staging?: () => Promise<StagingDeps | null>;
+    /** P3 S10a: the report form of hosted sites. */
+    resolver?: () => Promise<HostResolver>;
+    report?: () => Promise<ReportDeps | null>;
   },
 ): Promise<Response> {
   const correlationId = getCorrelationIdFromHeaders(request.headers);
   return runWithContext({ correlationId, app: 'sites' }, async () => {
     try {
+      // P3 S10a (FR-ABU-01): a report about a host the platform serves; any other host is 405.
+      if (new URL(request.url).pathname === REPORT_PATH && deps.report && deps.resolver) {
+        const report = await deps.report();
+        const { resolution, hostname } = await (await deps.resolver()).resolve(request.headers.get('host'));
+        if (!report || !hostname || resolution.outcome === 'unknown') return METHOD_NOT_ALLOWED();
+        const { origin } = originOf(request, hostname);
+        return await serveReportPost(request, hostname, report, { head: false, correlationId, origin });
+      }
       const previewDeps = deps.preview ? await deps.preview() : null;
       const requested = normalizeHost(request.headers.get('host'));
       if (!previewDeps || requested !== previewDeps.host) return METHOD_NOT_ALLOWED();
@@ -131,6 +153,8 @@ export async function serveHost(
     preview?: () => Promise<PreviewDeps | null>;
     /** Staging links (P3 S7a, `/s/<token>` on the preview host); `null` when not configured. */
     staging?: () => Promise<StagingDeps | null>;
+    /** P3 S10a: the report page of hosted sites (`/_report`); `null` when not configured. */
+    report?: () => Promise<ReportDeps | null>;
   },
 ): Promise<Response> {
   const correlationId = getCorrelationIdFromHeaders(request.headers);
@@ -151,6 +175,17 @@ export async function serveHost(
       }
       const resolver = await deps.resolver();
       const { resolution, source, hostname } = await resolver.resolve(request.headers.get('host'));
+      // P3 S10a (FR-ABU-01): the platform's report page, on every host the platform serves.
+      if (new URL(request.url).pathname === REPORT_PATH && hostname && resolution.outcome !== 'unknown') {
+        const report = deps.report ? await deps.report() : null;
+        if (report) {
+          return serveReportPage(request, hostname, report, {
+            head,
+            correlationId,
+            secure: !originOf(request, hostname).local,
+          });
+        }
+      }
       if (resolution.outcome !== 'unknown') {
         deps.logger.debug('sites.host.resolved', {
           outcome: resolution.outcome,

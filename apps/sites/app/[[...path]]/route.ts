@@ -7,6 +7,7 @@
  */
 import { serveHost, servePost } from '../../lib/serve';
 import { previewSettings } from '../../lib/preview-settings';
+import { reportTurnstile } from '../../lib/report-settings';
 import { logger, sitesRuntime } from '../../lib/runtime';
 import { createVersionSiteSource } from '../../lib/site-source';
 
@@ -27,6 +28,18 @@ const deps = {
       catalog: runtime.catalog,
       isRevoked: runtime.isPreviewLinkRevoked,
       sender: runtime.previewLinkSender,
+    };
+  },
+  // P3 S10a (FR-ABU-01): the "Report abuse" page of every hosted site. The visitor IP is hashed with the preview
+  // secret (domain-separated in ipHash); Turnstile only when its two keys are set.
+  report: async () => {
+    const runtime = await sitesRuntime();
+    return {
+      submit: runtime.submitAbuseReport,
+      limiter: runtime.limiter,
+      ipKey: previewSettings()?.secrets.current ?? null,
+      turnstile: reportTurnstile(),
+      logger,
     };
   },
   // Staging links share the preview host and secret (domain-separated tokens), and carry the client review.

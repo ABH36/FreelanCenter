@@ -38,6 +38,11 @@ export interface RenderContext {
   readonly leadForm: { readonly action: string } | null;
   /** "Built with ..." badge, from platform settings. `null` hides it. */
   readonly platformBadge: { readonly label: string; readonly href: string } | null;
+  /**
+   * P3 S10a (FR-ABU-01): the platform's "Report abuse" page for this site, shown in the footer of every hosted site
+   * whatever the badge setting. `null` (previews, staging, the editor) hides it.
+   */
+  readonly abuseReport: { readonly href: string } | null;
   readonly onBlockError?: (info: BlockErrorInfo) => void;
 }
 
@@ -57,6 +62,7 @@ export function createContext(
     assetUrl: () => null,
     leadForm: null,
     platformBadge: null,
+    abuseReport: null,
     ...overrides,
   };
 }

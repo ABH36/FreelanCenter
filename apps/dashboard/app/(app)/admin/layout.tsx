@@ -25,6 +25,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         <nav aria-label="Admin" className="flex gap-1 border-b border-slate-200 pb-2 text-sm">
           {[
             { href: '/admin/workspaces', label: 'Workspaces' },
+            { href: '/admin/abuse', label: 'Abuse reports' },
             { href: '/admin/users', label: 'Users' },
             { href: '/admin/audit', label: 'Audit log' },
           ].map((item) => (

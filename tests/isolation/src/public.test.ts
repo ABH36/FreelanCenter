@@ -93,6 +93,8 @@ describe('visitor role app_public', () => {
         fn: 'app.resolve_host',
         result: 'TABLE(outcome text, workspace_id uuid, project_id uuid, site_version_id uuid)',
       },
+      // P3 S10a: a visitor files an abuse report; the answer is a word, never a row.
+      { fn: 'app.submit_abuse_report', result: 'text' },
     ]);
   });
 

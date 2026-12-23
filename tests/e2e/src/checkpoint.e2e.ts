@@ -749,6 +749,25 @@ test('A publishes to Staging, shares a review link, fixes the demo details, publ
   expect((await live.text()).match(/<title>([^<]*)<\/title>/)?.[1]).toContain(liveName);
   expect(live.headers()['x-robots-tag']).toBeUndefined();
 
+  // P3 S10a (FR-ABU-01): every hosted site links the platform's report page, and a report is filed from it.
+  expect(await live.text()).toContain('<a href="/_report?page=%2F" rel="nofollow">Report abuse</a>');
+  const reportPage = await visit(`http://${hostname}/_report`);
+  expect(reportPage.status()).toBe(200);
+  expect(reportPage.headers()['content-security-policy']).toContain("form-action 'self'");
+  expect(await reportPage.text()).toContain(`<strong>${hostname}</strong>`);
+  const filed = await page.request.post(`http://127.0.0.1:${SITES_PORT}/_report`, {
+    headers: {
+      host: `${hostname}:${SITES_PORT}`,
+      origin: `http://${hostname}:${SITES_PORT}`,
+      // A test address per run: the per-IP limit (5 an hour) is shared with earlier local runs in Upstash.
+      'x-forwarded-for': `198.51.100.${Math.floor(Math.random() * 250) + 1}`,
+    },
+    form: { page: '/', category: 'other', details: `E2E report ${run}, please ignore`, email: '' },
+    maxRedirects: 0,
+  });
+  expect(filed.status()).toBe(303);
+  expect(filed.headers()['location']).toBe('/_report?done=sent');
+
   // Turning the review link off withdraws it at once.
   // Turning off asks once more (extension check 2026-11-16); "Keep the link" changes nothing.
   await page.getByRole('button', { name: 'Turn off' }).first().click();

@@ -20,6 +20,24 @@ export async function adminStepUpAction(_prev: ActionState, form: FormData): Pro
   redirect('/admin/workspaces');
 }
 
+/** P3 S10a (FR-ABU-01): close an abuse report as dismissed or actioned, with a reason (audited). */
+export async function resolveAbuseReportAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const principal = await requireAdmin();
+  return runAction(async () => {
+    const status = field(form, 'status');
+    const { changed } = await (
+      await adminService()
+    ).resolveAbuseReport(principal, {
+      reportId: field(form, 'reportId'),
+      status,
+      note: field(form, 'note'),
+    });
+    revalidatePath('/admin/abuse');
+    if (!changed) return { ok: 'Nothing changed: the report was already closed.' };
+    return { ok: status === 'actioned' ? 'Report closed as actioned.' : 'Report dismissed.' };
+  });
+}
+
 /** FR-ADM-02 / FR-WS-04: suspend or unsuspend a workspace with a reason; its sites switch at once (S7 D12). */
 export async function setWorkspaceStatusAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const principal = await requireAdmin();

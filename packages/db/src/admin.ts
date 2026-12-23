@@ -79,6 +79,27 @@ export interface AdminAuditRow {
   metadata: Record<string, unknown>;
 }
 
+/** P3 S10a: one abuse report in the admin queue (reporter address masked). */
+export interface AdminAbuseReportRow {
+  id: string;
+  hostname: string;
+  pagePath: string;
+  workspaceId: string | null;
+  workspaceSlug: string | null;
+  projectId: string | null;
+  category: 'phishing' | 'malware' | 'scam' | 'copyright' | 'other';
+  details: string;
+  reporterEmailMasked: string | null;
+  source: 'visitor' | 'system';
+  status: AdminAbuseStatus;
+  resolvedBy: string | null;
+  resolvedAt: Date | null;
+  resolutionNote: string | null;
+  createdAt: Date;
+}
+
+export type AdminAbuseStatus = 'open' | 'dismissed' | 'actioned';
+
 export interface AdminDatabaseOptions {
   connectionString: string;
   /** Client-side pool size (Spike B B-3: explicit). Default 3: the console has few concurrent users. */
@@ -131,6 +152,18 @@ export interface AdminDatabase {
     input: { workspaceId: string; status: AdminWorkspaceStatus; reason: string },
     correlationId: string | null,
   ): Promise<{ changed: boolean; outboxIds: string[] }>;
+  /** P3 S10a: the abuse report queue, newest first (audited). */
+  listAbuseReports(
+    p: AdminPrincipal,
+    filters: { status: AdminAbuseStatus | null; before: string | null; limit: number },
+    correlationId: string | null,
+  ): Promise<AdminAbuseReportRow[]>;
+  /** P3 S10a: closes an open report with a reason; false when it was already closed. */
+  resolveAbuseReport(
+    p: AdminPrincipal,
+    input: { reportId: string; status: 'dismissed' | 'actioned'; note: string },
+    correlationId: string | null,
+  ): Promise<boolean>;
   /** Fails unless the connection role is app_admin without SUPERUSER or BYPASSRLS. */
   verifyRole(): Promise<void>;
   close(): Promise<void>;
@@ -320,6 +353,58 @@ export function createAdminDatabase(options: AdminDatabaseOptions): AdminDatabas
         [p.userId, p.sessionId, input.workspaceId, input.status, input.reason, correlationId],
       );
       return { changed: row?.changed === true, outboxIds: row?.outbox_ids ?? [] };
+    },
+
+    async listAbuseReports(p, f, correlationId) {
+      const rows = await query<{
+        id: string;
+        hostname: string;
+        page_path: string;
+        workspace_id: string | null;
+        workspace_slug: string | null;
+        project_id: string | null;
+        category: AdminAbuseReportRow['category'];
+        details: string;
+        reporter_email_masked: string | null;
+        source: AdminAbuseReportRow['source'];
+        status: AdminAbuseStatus;
+        resolved_by: string | null;
+        resolved_at: Date | null;
+        resolution_note: string | null;
+        created_at: Date;
+      }>('SELECT * FROM app.admin_list_abuse_reports($1, $2, $3, $4, $5, $6)', [
+        p.userId,
+        p.sessionId,
+        f.status,
+        f.before,
+        f.limit,
+        correlationId,
+      ]);
+      return rows.map((r) => ({
+        id: r.id,
+        hostname: r.hostname,
+        pagePath: r.page_path,
+        workspaceId: r.workspace_id,
+        workspaceSlug: r.workspace_slug,
+        projectId: r.project_id,
+        category: r.category,
+        details: r.details,
+        reporterEmailMasked: r.reporter_email_masked,
+        source: r.source,
+        status: r.status,
+        resolvedBy: r.resolved_by,
+        resolvedAt: r.resolved_at,
+        resolutionNote: r.resolution_note,
+        createdAt: r.created_at,
+      }));
+    },
+
+    async resolveAbuseReport(p, input, correlationId) {
+      const [row] = await query<{ changed: boolean }>(
+        'SELECT app.admin_resolve_abuse_report($1, $2, $3, $4, $5, $6) AS changed',
+        [p.userId, p.sessionId, input.reportId, input.status, input.note, correlationId],
+      );
+      return row?.changed === true;
     },
 
     async verifyRole() {

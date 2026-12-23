@@ -161,6 +161,10 @@ const tenantTables = await withClient('bootstrap', async (op) => {
     'get_review_approval',
     // P3 S8b: AFTER INSERT trigger on staging_links (Draft -> In review as the system); no role executes it.
     'staging_links_review_status',
+    // P3 S10a: abuse reports (the visitor files one; admins list and resolve them).
+    'submit_abuse_report',
+    'admin_list_abuse_reports',
+    'admin_resolve_abuse_report',
   ].sort();
   check(
     `SECURITY DEFINER functions: exactly the ${expectedDefiners.length} expected, owned by svc_definer, search_path pinned`,
@@ -186,7 +190,7 @@ const tenantTables = await withClient('bootstrap', async (op) => {
       ORDER BY 1`,
   );
   check(
-    'app_public can execute exactly resolve_host, the two catalogue read functions, is_preview_link_revoked (P2 S8b), preview_link_sender (P2 S10), get_published_version and get_staging_site (P3 S7a), the four client review functions (P3 S8a)',
+    'app_public can execute exactly resolve_host, the two catalogue read functions, is_preview_link_revoked (P2 S8b), preview_link_sender (P2 S10), get_published_version and get_staging_site (P3 S7a), the four client review functions (P3 S8a), submit_abuse_report (P3 S10a)',
     JSON.stringify(publicFns.map((r) => r.proname)) ===
       JSON.stringify([
         'add_review_comment',
@@ -200,6 +204,7 @@ const tenantTables = await withClient('bootstrap', async (op) => {
         'list_catalog_templates',
         'preview_link_sender',
         'resolve_host',
+        'submit_abuse_report',
       ]),
     publicFns.map((r) => r.proname).join(', '),
   );
@@ -254,6 +259,13 @@ const tenantTables = await withClient('bootstrap', async (op) => {
 await withClient('app', async (c) => {
   const { rows } = await c.query('SELECT current_user AS u');
   check('DATABASE_URL authenticates as app_user', rows[0].u === 'app_user', rows[0].u);
+  check(
+    'app_user cannot read abuse_reports (P3 S10a: platform admins only)',
+    await c.query('SELECT id FROM app.abuse_reports LIMIT 1').then(
+      () => false,
+      (e: { code?: string }) => e.code === '42501',
+    ),
+  );
   let nonZero = 0;
   for (let i = 0; i < 10; i++) {
     for (const table of tenantTables) {
@@ -346,6 +358,8 @@ await withClient('public', async (c) => {
     'staging_links',
     'review_comments',
     'review_approvals',
+    // P3 S10a: reports are filed through submit_abuse_report only.
+    'abuse_reports',
   ]) {
     check(`app_public cannot read ${table}`, await denied(c, `SELECT id FROM app.${table} LIMIT 1`));
   }

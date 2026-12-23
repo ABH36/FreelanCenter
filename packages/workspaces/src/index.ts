@@ -7,6 +7,7 @@
 export const PACKAGE_NAME = '@platform/workspaces' as const;
 
 export {
+  ABUSE_REPORT_SLA_HOURS,
   ADMIN_PAGE_SIZE,
   ADMIN_REASON,
   type AdminPrincipal,
