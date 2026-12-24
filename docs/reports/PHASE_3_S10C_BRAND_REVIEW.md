@@ -1,6 +1,6 @@
 # Phase 3, slice S10c: brand review request and production-check fixes (FR-ABU-02 follow-up)
 
-**Status:** built on `feat/p3-s10c-brand-review`; tests in section 5; **waiting for the Owner's approval** and the live migration OK (to run before the merge). **Date:** 2026-12-24 · **Requirements:** FR-ABU-02 (anti-phishing on publish), FR-ABU-01 (admin queue), FR-BLD (business details editing), SEC-17 (admin console) · **Modules:** 15, 06, 05 · **Gap:** DG-45 · **Plan approved by the Owner 2026-12-24** ("yes i approve"; the admin console stays unlinked from the dashboard). **Migration:** `20261225120000_p3_s10c_brand_review`.
+**Status:** built on `feat/p3-s10c-brand-review`; tests in section 5; **approved by the Owner 2026-12-24** ("yes i approve", answering the slice and the live migration together); live migration applied 2026-12-24 before the merge (section 8). **Date:** 2026-12-24 · **Requirements:** FR-ABU-02 (anti-phishing on publish), FR-ABU-01 (admin queue), FR-BLD (business details editing), SEC-17 (admin console) · **Modules:** 15, 06, 05 · **Gap:** DG-45 · **Plan approved by the Owner 2026-12-24** ("yes i approve"; the admin console stays unlinked from the dashboard). **Migration:** `20261225120000_p3_s10c_brand_review`.
 
 ## 1. Why: the S10b production check (2026-12-24)
 
@@ -67,9 +67,17 @@ Branch `feat/p3-s10c-brand-review` on `50c82db`. `prettier --check` on every cha
 
 None.
 
-## 8. Live migration
+## 8. Live migration (2026-12-24, Owner-approved, before the merge)
 
-Not yet run. It needs the Owner's OK and runs before the merge. It adds one function and replaces one admin function with the same signature.
+As for S10a and S10b, the migration ran **before** the merge, while production still served `main` (`50c82db`). It adds one function and replaces one admin function with the same signature, owner and grants, so the code on production kept working. The run was from the developer machine as `migrator`. No secret, host name or user data was printed or stored.
+
+| Step                                      | Result                                                                                                                                                                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Read-only pre-check (rolled back)         | role `migrator`, not superuser, no BYPASSRLS, remote host; 18 migrations, none unfinished or rolled back, latest S10b; S10c not recorded; `brand_review_state` absent; `admin_list_abuse_reports` owned by `svc_definer` |
+| `prisma migrate deploy` (`DB_TARGET=env`) | applied `20261225120000_p3_s10c_brand_review`                                                                                                                                                                            |
+| `db:verify --target env`                  | **53 passed, 0 failed**                                                                                                                                                                                                  |
+| `test:live`                               | two runs: 6 passed, 1 skipped (unchanged)                                                                                                                                                                                |
+| Post-check (read-only)                    | 19 migrations, none unfinished, latest S10c; the new function exists; the admin function is still owned by `svc_definer`                                                                                                 |
 
 ## 9. Open items
 
