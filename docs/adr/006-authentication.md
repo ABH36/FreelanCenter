@@ -67,7 +67,7 @@ Better Auth 1.7.12 issues a session on three paths its two-factor hook does not 
   - Runbook: module 01.
   - Reason: P3 S0 finding S0-1. A factor enrolled under one key was unreadable under another, and the only way out was a manual reset.
 
-## P3 addition: Better Auth 1.7.30 (DG-42; plan approved by the Owner 2026-12-24, the pin change waits for the Owner's approval of this slice)
+## P3 addition: Better Auth 1.7.30 (DG-42; plan and pin change approved by the Owner 2026-12-24, "yes i approve")
 
 - **Upgrade 1.7.14 → 1.7.30** (released 2026-12-07, past the SEC-13 two-week age; Dependabot #118, which this replaces). Only the Better Auth packages changed in the lockfile (`@better-auth/*` 1.7.30, `@better-auth/utils` 0.5.2, `better-call` 1.4.6).
 - **Release notes 1.7.15–1.7.30** (read in full): no breaking change, no new column or table for the core models, the two-factor plugin or the Prisma adapter, so **no migration**. Fixes in paths we use: email verification and change-email links bound to the account they were issued to, wildcard `trustedOrigins` matching (1.7.16), revoked sessions and cookies on revoke (1.7.16, 1.7.22, 1.7.28), two-factor enrolment keeping the session creation time (1.7.29), backup codes reading fresh user state (1.7.28), POST requests without a body on Next.js (1.7.27). The phone-number fix (GHSA-q747-mqgr-4gh7, 1.7.16) removes the DG-43 audit exception.
