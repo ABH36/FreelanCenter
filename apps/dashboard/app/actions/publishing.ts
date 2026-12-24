@@ -7,6 +7,7 @@
  * sent as ISO strings.
  */
 import {
+  type BrandReviewState,
   type PreflightCheck,
   type PublishResult,
   type PublishingStatus,
@@ -44,7 +45,9 @@ export async function publishingStatusAction(input: Target): Promise<EditorResul
 
 export async function preflightAction(
   input: Target & { kind: 'staging' | 'live' },
-): Promise<EditorResult<{ revision: number; ok: boolean; checks: PreflightCheck[] }>> {
+): Promise<
+  EditorResult<{ revision: number; ok: boolean; checks: PreflightCheck[]; brandReview: BrandReviewState }>
+> {
   return runEditor(async (userId) =>
     (await publishingService()).preflight(userId, {
       workspaceId: input?.workspaceId,
@@ -66,6 +69,18 @@ export async function publishAction(
       expectedRevision: input?.expectedRevision,
       publishKey: input?.publishKey,
       note: input?.note,
+    }),
+  );
+}
+
+/** P3 S10c (FR-ABU-02): asks the platform team to review a brand name that holds Live (owners and admins). */
+export async function requestBrandReviewAction(
+  input: Target,
+): Promise<EditorResult<{ brandReview: 'pending'; requested: boolean }>> {
+  return runEditor(async (userId) =>
+    (await publishingService()).requestBrandReview(userId, {
+      workspaceId: input?.workspaceId,
+      projectId: input?.projectId,
     }),
   );
 }

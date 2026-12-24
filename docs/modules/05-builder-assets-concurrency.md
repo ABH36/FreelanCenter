@@ -54,7 +54,7 @@ Owners, admins and editors write; viewers read. Writes need a writable workspace
 
 **Sections and pages (P3 S4, FR-BLD-03).**
 
-- **Patch operations:** `addPage` adds a navigation link unless `addToNavigation: false`. `removePage` also removes the navigation links to the page and refuses the home page. `movePage` reorders the pages.
+- **Patch operations:** `setBusiness` (P3 S10c) replaces the whole business block with a valid one, so a field the person empties is removed; the editor's Business details form uses it. `updateBusiness` merges, for partial changes, and can never remove a field. `addPage` adds a navigation link unless `addToNavigation: false`. `removePage` also removes the navigation links to the page and refuses the home page. `movePage` reorders the pages.
 - **Undo:** restores the page list and the navigation together.
 - **New sections:** start with the placeholder content from `sampleSection`. S7 preflight warns about `SAMPLE_TEXTS` left on a page.
 - **Editor:**

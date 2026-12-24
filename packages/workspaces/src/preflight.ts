@@ -94,6 +94,21 @@ const sameValue = (a: string | undefined, b: string | undefined, normalise: (s: 
 const digits = (s: string) => s.replace(/\D/g, '').slice(-10);
 const lower = (s: string) => s.trim().toLowerCase();
 
+// P3 S10c: what the brand-name check says, by review state (the S10b text promised a review that never started).
+const BRAND_REVIEW_TEXT: Record<BrandReviewState, string> = {
+  cleared: '',
+  none: 'To protect visitors from phishing, this site needs a review by the platform team before it can go live: use "Send for review" in the Live checks. Contact support if this is your own business.',
+  pending:
+    'It was sent to the platform team for review; Live publishing opens once they clear it. Contact support if this is urgent.',
+  held: 'The platform team reviewed it and did not clear it, so this site cannot go live with this name. Contact support.',
+};
+
+/**
+ * P3 S10c: where the platform's brand-name review of a project stands (`app.brand_review_state`): none asked yet,
+ * waiting (an open system report), cleared (a platform admin dismissed it) or held (actioned, not cleared).
+ */
+export type BrandReviewState = 'none' | 'pending' | 'cleared' | 'held';
+
 export function runPreflight(input: {
   config: unknown;
   kind: PublishKind;
@@ -101,8 +116,8 @@ export function runPreflight(input: {
   template?: unknown;
   /** P3 S10b: the project's platform addresses, for the brand-name check. */
   hostnames?: readonly string[];
-  /** P3 S10b: a platform admin reviewed and cleared this project's brand-name report. */
-  brandCleared?: boolean;
+  /** P3 S10c: the platform's brand-name review of this project ('cleared' lets the name through). */
+  brandReview?: BrandReviewState;
 }): PreflightResult {
   const parsed = parseSiteConfig(input.config);
   if (!parsed.ok) {
@@ -123,14 +138,14 @@ export function runPreflight(input: {
   const add = (check: PreflightCheck) => checks.push(check);
 
   // ---- P3 S10b (FR-ABU-02): a bank, payment or government brand in the name or address waits for a platform review
-  const brand = input.brandCleared
-    ? null
-    : findBrandName(brandTexts(config.business.name, input.hostnames ?? []));
+  const review = input.brandReview ?? 'none';
+  const brand =
+    review === 'cleared' ? null : findBrandName(brandTexts(config.business.name, input.hostnames ?? []));
   if (brand) {
     add({
       rule: 'brand-name',
       level: strict,
-      message: `The business name or web address uses "${brand.toUpperCase()}", the name of a bank, payment or government service. To protect visitors from phishing, Live publishing of this site waits for a review by the platform team; publishing to Live sends it for review. Contact support if this is your own business.`,
+      message: `The business name or web address uses "${brand.toUpperCase()}", the name of a bank, payment or government service. ${BRAND_REVIEW_TEXT[review]}`,
       where: 'Business details',
     });
   }

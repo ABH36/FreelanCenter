@@ -151,11 +151,19 @@ describe('the admin queue (app_admin, step-up)', () => {
     });
     expect(mine?.workspaceSlug).toBeTruthy();
     expect(mine?.reporterEmailMasked).not.toContain('reporter@');
-    const audit = await definerRows<{ action: string }>(
-      "SELECT action FROM app.audit_logs WHERE actor_id = $1 AND action = 'admin.abuse_reports.listed' AND correlation_id = 'corr-list'",
+    const audit = await definerRows<{ action: string; metadata: Record<string, unknown> }>(
+      "SELECT action, metadata FROM app.audit_logs WHERE actor_id = $1 AND action = 'admin.abuse_reports.listed' AND correlation_id = 'corr-list'",
       [admin.userId],
     );
     expect(audit).toHaveLength(1);
+    expect(audit[0]!.metadata).toEqual({ status: 'open' });
+    // P3 S10c: the "All" filter is recorded as such, not as null.
+    await console_.listAbuseReports(admin, { status: null, before: null, limit: 5 }, 'corr-list-all');
+    const all = await definerRows<{ metadata: Record<string, unknown> }>(
+      "SELECT metadata FROM app.audit_logs WHERE actor_id = $1 AND action = 'admin.abuse_reports.listed' AND correlation_id = 'corr-list-all'",
+      [admin.userId],
+    );
+    expect(all.map((r) => r.metadata)).toEqual([{ status: 'all' }]);
   });
 
   it('closes an open report once, with a reason, audited against the reported workspace', async () => {

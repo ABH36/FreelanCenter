@@ -212,7 +212,14 @@ describe('runPreflight', () => {
     c.business.name = 'SBI Net-Banking Help';
     expect(rules(run(c))).toContain('brand-name:blocking');
     expect(rules(run(c, 'staging'))).toContain('brand-name:warning');
-    expect(runPreflight({ config: c, kind: 'live', brandCleared: true }).ok).toBe(true);
+    expect(runPreflight({ config: c, kind: 'live', brandReview: 'cleared' }).ok).toBe(true);
+    // P3 S10c: the text says where the review stands; only a clearance lets the name through.
+    const say = (brandReview: 'none' | 'pending' | 'held') =>
+      runPreflight({ config: c, kind: 'live', brandReview }).checks.find((x) => x.rule === 'brand-name')!;
+    expect(say('none').message).toContain('use "Send for review"');
+    expect(say('pending')).toMatchObject({ level: 'blocking' });
+    expect(say('pending').message).toContain('sent to the platform team for review');
+    expect(say('held').message).toContain('did not clear it');
     // The address label is read too; the shared domain is not.
     const d = base();
     const byHost = runPreflight({ config: d, kind: 'live', hostnames: ['paytm-kyc.sites.example'] });

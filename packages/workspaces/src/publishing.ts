@@ -49,7 +49,8 @@ import { assetIdsIn, variantKey } from './assets';
 import { WorkspaceError } from './errors';
 import type { ImageWidth } from './image';
 import { OUTBOX_EVENTS, type Outbox } from './outbox';
-import { type PreflightCheck, type PublishKind, runPreflight } from './preflight';
+import { brandTexts, findBrandName } from './brands';
+import { type BrandReviewState, type PreflightCheck, type PublishKind, runPreflight } from './preflight';
 import { notify } from './notifications';
 import { createScopedRunner, parse, requireId, writeAudit } from './scoped';
 import { type VersionDiff, diffConfigs } from './version-diff';
@@ -270,11 +271,23 @@ export function createPublishingService(deps: PublishingServiceDeps) {
     return rows.map((r) => r.hostname);
   }
 
-  /** P3 S10b: a platform admin dismissed this project's brand-name report. */
-  async function brandCleared(tx: Tx, projectId: string): Promise<boolean> {
-    const rows = await tx.$queryRaw<{ cleared: boolean }[]>`
-      SELECT app.brand_review_cleared(${projectId}::uuid) AS cleared`;
-    return rows[0]?.cleared === true;
+  /** P3 S10c: where the platform's brand-name review of this project stands. */
+  async function brandReviewOf(tx: Tx, projectId: string): Promise<BrandReviewState> {
+    const rows = await tx.$queryRaw<{ state: string }[]>`
+      SELECT app.brand_review_state(${projectId}::uuid) AS state`;
+    const state = rows[0]?.state;
+    return state === 'pending' || state === 'cleared' || state === 'held' ? state : 'none';
+  }
+
+  /** P3 S10b/S10c: what the platform's report says about a held brand name (for the admin queue). */
+  function brandReportDetails(config: unknown, hostnames: string[]): string | null {
+    const parsed = parseSiteConfig(config);
+    if (!parsed.ok) return null;
+    const brand = findBrandName(brandTexts(parsed.config.business.name, hostnames));
+    if (!brand) return null;
+    return `Brand-name check: the business name or web address uses "${brand.toUpperCase()}". Business name: ${
+      parsed.config.business.name
+    }. Addresses: ${hostnames.join(', ') || 'none'}.`.slice(0, 2000);
   }
 
   /** P3 S10b: files the platform's own report about a project (once while one is open), in its own transaction. */
@@ -432,7 +445,7 @@ export function createPublishingService(deps: PublishingServiceDeps) {
     async preflight(
       actorUserId: string,
       input: { workspaceId: unknown; projectId: unknown; kind: unknown },
-    ): Promise<{ revision: number; ok: boolean; checks: PreflightCheck[] }> {
+    ): Promise<{ revision: number; ok: boolean; checks: PreflightCheck[]; brandReview: BrandReviewState }> {
       const kind = parse(kindSchema, input.kind, 'kind');
       return query(actorUserId, input.workspaceId, 'projects.view', async (tx) => {
         const project = await findProject(tx, input.projectId);
@@ -441,15 +454,61 @@ export function createPublishingService(deps: PublishingServiceDeps) {
           select: { revision: true, config: true },
         });
         if (!draft) throw new WorkspaceError('NO_DRAFT');
+        const brandReview = await brandReviewOf(tx, project.id);
         const result = runPreflight({
           config: draft.config,
           kind,
           template: await templateConfig(tx, project.templateId),
           hostnames: await addressesOf(tx, project.id),
-          brandCleared: await brandCleared(tx, project.id),
+          brandReview,
         });
-        return { revision: draft.revision, ...result };
+        return { revision: draft.revision, brandReview, ...result };
       });
+    },
+
+    /**
+     * P3 S10c (FR-ABU-02): asks the platform team to review a brand name that holds Live publishing. Owners and
+     * admins (`site.publish`). The server runs the brand check itself: a site it does not hold is NO_REVIEW_NEEDED,
+     * a name the platform team held is BRAND_REVIEW_CLOSED. Files one system report (a repeat while it is open
+     * changes nothing and is not audited again).
+     */
+    async requestBrandReview(
+      actorUserId: string,
+      input: { workspaceId: unknown; projectId: unknown },
+    ): Promise<{ brandReview: 'pending'; requested: boolean }> {
+      return command<{ brandReview: 'pending'; requested: boolean }>(
+        actorUserId,
+        input.workspaceId,
+        { action: 'site.brand_review_requested', capability: 'site.publish' },
+        async (tx) => {
+          const project = await findProject(tx, input.projectId);
+          if (project.status === 'archived') throw new WorkspaceError('ARCHIVED');
+          const draft = await tx.siteDraft.findFirst({
+            where: { projectId: project.id },
+            select: { config: true },
+          });
+          if (!draft) throw new WorkspaceError('NO_DRAFT');
+          const state = await brandReviewOf(tx, project.id);
+          if (state === 'held') throw new WorkspaceError('BRAND_REVIEW_CLOSED');
+          const details =
+            state === 'cleared' ? null : brandReportDetails(draft.config, await addressesOf(tx, project.id));
+          if (!details) throw new WorkspaceError('NO_REVIEW_NEEDED');
+          const filed = await tx.$queryRaw<{ filed: boolean }[]>`
+            SELECT app.file_system_abuse_report(${project.id}::uuid, 'phishing'::app.abuse_category, ${details}) AS filed`;
+          const requested = filed[0]?.filed === true;
+          return {
+            result: { brandReview: 'pending', requested },
+            audit: requested
+              ? {
+                  targetType: 'project',
+                  targetId: project.id,
+                  projectId: project.id,
+                  metadata: { check: 'brand-name' },
+                }
+              : null,
+          };
+        },
+      );
     },
 
     /** FR-PUB-01/02: publish the draft at `expectedRevision` to staging or live. */
@@ -563,22 +622,19 @@ export function createPublishingService(deps: PublishingServiceDeps) {
             });
             const parsed = parseSiteConfig(draft.config);
             const hostnames = await addressesOf(tx, project.id);
+            const brandReview = await brandReviewOf(tx, project.id);
             const pre = runPreflight({
               config: draft.config,
               kind,
               template: await templateConfig(tx, project.templateId),
               hostnames,
-              brandCleared: await brandCleared(tx, project.id),
+              brandReview,
             });
             const brand = pre.checks.find((c) => c.rule === 'brand-name' && c.level === 'blocking');
-            if (brand && kind === 'live') {
-              heldForBrand = {
-                projectId: project.id,
-                details: `Live publishing was held by the brand-name check. ${brand.message} Addresses: ${
-                  hostnames.join(', ') || 'none'
-                }.`.slice(0, 2000),
-              };
-            }
+            // Filed once (the database keeps one open report); not again after the platform team held the name.
+            const details =
+              brand && brandReview === 'none' ? brandReportDetails(draft.config, hostnames) : null;
+            if (details && kind === 'live') heldForBrand = { projectId: project.id, details };
             if (!parsed.ok || !pre.ok) {
               const fields: Record<string, string> = {};
               pre.checks
