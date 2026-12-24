@@ -42,6 +42,8 @@ export type WorkspaceErrorCode =
   | 'ASSET_NOT_READY'
   // P3 S9c: hourly upload limit per workspace (abuse baseline, DG-37 (e)).
   | 'UPLOAD_RATE_LIMITED'
+  // P3 S10b: a new account's Live publishes in its first 24 hours (FR-ABU-02).
+  | 'NEW_ACCOUNT_LIMIT'
   // P3 S7a: publishing.
   | 'PREFLIGHT_BLOCKED'
   | 'NOT_PUBLISHED'
@@ -55,6 +57,8 @@ export type WorkspaceErrorCode =
 
 const MESSAGES: Record<WorkspaceErrorCode, string> = {
   UPLOAD_RATE_LIMITED: 'You have uploaded many images recently. Try again in an hour.',
+  NEW_ACCOUNT_LIMIT:
+    'New accounts can publish to Live 3 times in their first 24 hours. Try again later, or contact support if you need more.',
   NOT_FOUND: 'Not found.',
   FORBIDDEN: 'You do not have permission to do that in this workspace.',
   INVALID_INPUT: 'Check the highlighted fields.',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_TEXTS } from '@platform/schema';
+import { findBrandName } from './brands';
 import { runPreflight } from './preflight';
 
 const base = () => ({
@@ -204,5 +205,35 @@ describe('runPreflight', () => {
     expect(broken[8]!.message).toBe('And 4 more like this.');
     expect(r.checks[0]!.level).toBe('blocking');
     expect(r.checks[r.checks.length - 1]!.level).toBe('warning');
+  });
+
+  it('P3 S10b (FR-ABU-02): a bank, payment or government brand blocks Live and warns for Staging; a review clears it', () => {
+    const c = base();
+    c.business.name = 'SBI Net-Banking Help';
+    expect(rules(run(c))).toContain('brand-name:blocking');
+    expect(rules(run(c, 'staging'))).toContain('brand-name:warning');
+    expect(runPreflight({ config: c, kind: 'live', brandCleared: true }).ok).toBe(true);
+    // The address label is read too; the shared domain is not.
+    const d = base();
+    const byHost = runPreflight({ config: d, kind: 'live', hostnames: ['paytm-kyc.sites.example'] });
+    expect(byHost.checks.find((x) => x.rule === 'brand-name')?.message).toContain('"PAYTM"');
+    expect(runPreflight({ config: d, kind: 'live', hostnames: ['sharma-gym.upi.example'] }).ok).toBe(true);
+  });
+});
+
+describe('findBrandName', () => {
+  it('matches whole words, case and punctuation ignored, and leaves everyday names alone', () => {
+    expect(findBrandName(['State-Bank of India branch'])).toBe('state bank of india');
+    expect(findBrandName(['HDFC'])).toBe('hdfc');
+    expect(findBrandName([null, undefined, 'Pay via UPI'])).toBe('upi');
+    for (const name of [
+      'Sbinder Fitness',
+      'Upiter Cafe',
+      'Bhim Sweets',
+      'Licious Meats',
+      'Axis Dance Studio',
+      'Apple Bakery',
+    ])
+      expect(findBrandName([name])).toBeNull();
   });
 });

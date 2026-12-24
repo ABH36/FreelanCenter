@@ -36,3 +36,11 @@ export {
   createS3Storage,
   loadObjectStorageConfig,
 } from './storage';
+export {
+  type UrlReputation,
+  type UrlReputationResult,
+  type UrlVerdict,
+  URL_REPUTATION_LIMITS,
+  createWebRiskReputation,
+  loadUrlReputation,
+} from './url-reputation';

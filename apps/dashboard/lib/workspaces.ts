@@ -14,10 +14,12 @@ import { getCorrelationIdFromHeaders, runWithContext } from '@platform/logger';
 import {
   type KeyValueStore,
   type ObjectStorage,
+  type UrlReputation,
   createKeyValueStore,
   createS3Storage,
   loadKeyValueConfig,
   loadObjectStorageConfig,
+  loadUrlReputation,
 } from '@platform/providers';
 import {
   type AssetService,
@@ -144,6 +146,7 @@ function build(): WorkspaceRuntime {
   // P3 S6: R2 (ADR-009) when ASSET_* is set; off otherwise (the library says uploads are not set up). Built on first
   // use so a half-configured deployment fails the upload, not every page.
   let objectStorage: ObjectStorage | null | undefined;
+  let urlReputation: UrlReputation | null | undefined;
   const assets = createAssetService({
     db,
     storage: () => {
@@ -168,6 +171,11 @@ function build(): WorkspaceRuntime {
       return objectStorage;
     },
     staging: stagingSettingsFromEnv(process.env),
+    // P3 S10b (FR-ABU-02): Google Web Risk link check before Live; off until WEB_RISK_API_KEY is set (DG-45).
+    urlReputation: () => {
+      if (urlReputation === undefined) urlReputation = loadUrlReputation(process.env);
+      return urlReputation;
+    },
   });
   // P2 S6b: preview links are signed with the secret apps/sites verifies with; off when not configured.
   const templates = createTemplateService({ db, preview: previewSettingsFromEnv(process.env), logger });

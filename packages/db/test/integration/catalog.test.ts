@@ -290,8 +290,11 @@ describe('functions', () => {
       'admin_step_up_finish',
       'allocate_platform_subdomain',
       'approve_review_version',
+      // P3 S10b: publish-time checks for members.
+      'brand_review_cleared',
       'catalog_template_for_draft',
       'current_member_role',
+      'file_system_abuse_report',
       'get_catalog_template',
       'get_published_version',
       'get_review_approval',
@@ -301,6 +304,7 @@ describe('functions', () => {
       'is_preview_link_revoked',
       'list_catalog_templates',
       'memberships_keep_owner',
+      'new_account_live_publish_allowed',
       'notification_delivery',
       'operator_archive_builtin_template',
       'operator_grant_platform_admin',
@@ -424,6 +428,14 @@ describe('functions', () => {
       'submit_abuse_report',
     ]);
     expect(await executors('workspace_writable')).toEqual(['app_user']);
+    // P3 S10b: publish-time checks, for members only.
+    for (const fn of [
+      'file_system_abuse_report',
+      'brand_review_cleared',
+      'new_account_live_publish_allowed',
+    ]) {
+      expect(await executors(fn), fn).toEqual(['app_user']);
+    }
     // S5: membership role helpers, invitation acceptance/preview, the member directory and the slug list.
     for (const fn of [
       'current_member_role',

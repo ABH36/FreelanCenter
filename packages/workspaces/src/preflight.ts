@@ -20,6 +20,7 @@
  * Hidden sections are skipped: visitors never see them.
  */
 import { SAMPLE_TEXTS, findDemoSeo, parseSiteConfig } from '@platform/schema';
+import { brandTexts, findBrandName } from './brands';
 import { contrastChecks } from '@platform/ui/color';
 
 export type PublishKind = 'staging' | 'live';
@@ -29,6 +30,7 @@ export type PreflightRule =
   | 'schema'
   | 'demo-contact'
   | 'demo-seo'
+  | 'brand-name'
   | 'broken-link'
   | 'form-destination'
   | 'placeholder-text'
@@ -97,6 +99,10 @@ export function runPreflight(input: {
   kind: PublishKind;
   /** The catalogue template the draft started from, to recognise its demo contact details. */
   template?: unknown;
+  /** P3 S10b: the project's platform addresses, for the brand-name check. */
+  hostnames?: readonly string[];
+  /** P3 S10b: a platform admin reviewed and cleared this project's brand-name report. */
+  brandCleared?: boolean;
 }): PreflightResult {
   const parsed = parseSiteConfig(input.config);
   if (!parsed.ok) {
@@ -115,6 +121,19 @@ export function runPreflight(input: {
   const strict: PreflightLevel = input.kind === 'live' ? 'blocking' : 'warning';
   const checks: PreflightCheck[] = [];
   const add = (check: PreflightCheck) => checks.push(check);
+
+  // ---- P3 S10b (FR-ABU-02): a bank, payment or government brand in the name or address waits for a platform review
+  const brand = input.brandCleared
+    ? null
+    : findBrandName(brandTexts(config.business.name, input.hostnames ?? []));
+  if (brand) {
+    add({
+      rule: 'brand-name',
+      level: strict,
+      message: `The business name or web address uses "${brand.toUpperCase()}", the name of a bank, payment or government service. To protect visitors from phishing, Live publishing of this site waits for a review by the platform team; publishing to Live sends it for review. Contact support if this is your own business.`,
+      where: 'Business details',
+    });
+  }
 
   // ---- demo contact details (decision 3)
   const demo = input.template ? parseSiteConfig(input.template) : null;

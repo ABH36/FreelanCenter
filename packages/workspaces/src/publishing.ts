@@ -41,7 +41,7 @@ import { createHash } from 'node:crypto';
 import type { TenantDatabase, TenantScope, Tx } from '@platform/db';
 import { STAGING_TOKEN, mintStagingToken, normalizeHost } from '@platform/hosting';
 import type { Logger } from '@platform/logger';
-import type { ObjectStorage } from '@platform/providers';
+import type { ObjectStorage, UrlReputation } from '@platform/providers';
 import { type SiteConfig, parseSiteConfig } from '@platform/schema';
 import { uuidv7 } from '@platform/db';
 import { z } from 'zod';
@@ -81,7 +81,22 @@ export interface PublishingServiceDeps {
   storage?: () => ObjectStorage | null;
   /** null: staging links are not configured in this environment (no preview host or secret). */
   staging?: StagingLinkSettings | null;
+  /** P3 S10b (FR-ABU-02): link reputation for Live publishing; null while it is off (no Web Risk key). */
+  urlReputation?: () => UrlReputation | null;
   now?: () => Date;
+}
+
+/** P3 S10b: the links of a site that leave it (http and https), for the reputation check. */
+export function externalLinks(config: unknown): string[] {
+  const found = new Set<string>();
+  const walk = (value: unknown) => {
+    if (typeof value === 'string') {
+      if (/^https?:\/\//i.test(value) && value.length <= 2048) found.add(value);
+    } else if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === 'object') Object.values(value).forEach(walk);
+  };
+  walk(config);
+  return [...found];
 }
 
 export type VersionAssets = Record<string, Partial<Record<ImageWidth, string>>>;
@@ -246,6 +261,39 @@ export function createPublishingService(deps: PublishingServiceDeps) {
     return project;
   }
 
+  /** P3 S10b: the project's platform addresses, for the brand-name check. */
+  async function addressesOf(tx: Tx, projectId: string): Promise<string[]> {
+    const rows = await tx.domain.findMany({
+      where: { projectId, deletedAt: null },
+      select: { hostname: true },
+    });
+    return rows.map((r) => r.hostname);
+  }
+
+  /** P3 S10b: a platform admin dismissed this project's brand-name report. */
+  async function brandCleared(tx: Tx, projectId: string): Promise<boolean> {
+    const rows = await tx.$queryRaw<{ cleared: boolean }[]>`
+      SELECT app.brand_review_cleared(${projectId}::uuid) AS cleared`;
+    return rows[0]?.cleared === true;
+  }
+
+  /** P3 S10b: files the platform's own report about a project (once while one is open), in its own transaction. */
+  async function fileSystemReport(
+    actorUserId: string,
+    workspaceId: unknown,
+    projectId: string,
+    category: 'phishing' | 'malware',
+    details: string,
+  ): Promise<void> {
+    await query(
+      actorUserId,
+      workspaceId,
+      'site.publish',
+      (tx) =>
+        tx.$queryRaw`SELECT app.file_system_abuse_report(${projectId}::uuid, ${category}::app.abuse_category, ${details})`,
+    );
+  }
+
   /** The template's own config, to recognise its demo contact details; null when it is gone from the catalogue. */
   async function templateConfig(tx: Tx, templateId: string | null): Promise<unknown> {
     if (!templateId) return null;
@@ -397,6 +445,8 @@ export function createPublishingService(deps: PublishingServiceDeps) {
           config: draft.config,
           kind,
           template: await templateConfig(tx, project.templateId),
+          hostnames: await addressesOf(tx, project.id),
+          brandCleared: await brandCleared(tx, project.id),
         });
         return { revision: draft.revision, ...result };
       });
@@ -418,128 +468,217 @@ export function createPublishingService(deps: PublishingServiceDeps) {
       const expectedRevision = parse(revisionSchema, input.expectedRevision, 'expectedRevision');
       const publishKey = parse(keySchema, input.publishKey, 'publishKey');
       const note = parse(noteSchema, input.note ?? undefined, 'note') || null;
-      const outcome = await command<PublishResult & { outboxIds: string[] }>(
-        actorUserId,
-        input.workspaceId,
-        {
-          action: kind === 'live' ? 'site.published_live' : 'site.published_staging',
-          capability: kind === 'live' ? 'site.publish' : 'site.publish_staging',
-        },
-        async (tx, scope) => {
+
+      // P3 S10b (FR-ABU-02): the links of a site going Live are checked against Google Web Risk when it is on. An
+      // outage at Google never blocks publishing: unchecked links are logged.
+      const reputation = kind === 'live' ? (deps.urlReputation?.() ?? null) : null;
+      if (reputation) {
+        const target = await query(actorUserId, input.workspaceId, 'site.publish', async (tx) => {
           const project = await findProject(tx, input.projectId);
-          if (project.status === 'archived') throw new WorkspaceError('ARCHIVED');
-          const replay = await tx.siteVersion.findFirst({
+          // A retry of a publish that already happened is answered by the replay below, not checked again.
+          const replayed = await tx.siteVersion.findFirst({
             where: { projectId: project.id, publishKey },
-            select: { id: true, kind: true, number: true },
+            select: { id: true },
           });
-          if (replay) {
-            if (replay.kind !== kind) throw new WorkspaceError('IDEMPOTENCY_MISMATCH');
-            return {
-              result: {
-                versionId: replay.id,
-                number: replay.number,
-                kind,
-                replayed: true,
-                warnings: 0,
-                outboxIds: [],
-              },
-              audit: null,
-            };
+          if (replayed) return { projectId: project.id, links: [] as string[] };
+          const draft = await tx.siteDraft.findFirst({
+            where: { projectId: project.id },
+            select: { revision: true, config: true },
+          });
+          if (!draft) throw new WorkspaceError('NO_DRAFT');
+          if (draft.revision !== expectedRevision) throw new WorkspaceError('DRAFT_CONFLICT');
+          return { projectId: project.id, links: externalLinks(draft.config) };
+        });
+        if (target.links.length) {
+          const verdict = await reputation.check(target.links);
+          if (verdict.unchecked.length) {
+            deps.logger?.warn('publishing.url_reputation.unchecked', { count: verdict.unchecked.length });
           }
-          // Serialises publishes of this project (and orders them after any save in flight).
-          const locked = await tx.$queryRaw<{ id: string; revision: number }[]>`
+          if (verdict.flagged.length) {
+            const phishing = verdict.flagged.some((f) => f.threats.includes('SOCIAL_ENGINEERING'));
+            await fileSystemReport(
+              actorUserId,
+              input.workspaceId,
+              target.projectId,
+              phishing ? 'phishing' : 'malware',
+              `Live publishing was held: Google Web Risk lists ${verdict.flagged.length} of the site's links (${verdict.flagged
+                .slice(0, 5)
+                .map((f) => `${f.url} [${f.threats.join(', ')}]`)
+                .join('; ')}).`.slice(0, 2000),
+            );
+            throw new WorkspaceError('PREFLIGHT_BLOCKED', {
+              'check.0': `Links: ${verdict.flagged.length === 1 ? 'a link on this site is' : `${verdict.flagged.length} links on this site are`} listed as unsafe by Google (${verdict.flagged
+                .slice(0, 3)
+                .map((f) => f.url)
+                .join(
+                  ', ',
+                )}). Remove or replace ${verdict.flagged.length === 1 ? 'it' : 'them'}; the platform team was told.`,
+            });
+          }
+        }
+      }
+
+      /** Set when the brand-name check holds a Live publish: the system report is filed after the refusal. */
+      let heldForBrand: { projectId: string; details: string } | null = null;
+      const run = () =>
+        command<PublishResult & { outboxIds: string[] }>(
+          actorUserId,
+          input.workspaceId,
+          {
+            action: kind === 'live' ? 'site.published_live' : 'site.published_staging',
+            capability: kind === 'live' ? 'site.publish' : 'site.publish_staging',
+          },
+          async (tx, scope) => {
+            const project = await findProject(tx, input.projectId);
+            if (project.status === 'archived') throw new WorkspaceError('ARCHIVED');
+            const replay = await tx.siteVersion.findFirst({
+              where: { projectId: project.id, publishKey },
+              select: { id: true, kind: true, number: true },
+            });
+            if (replay) {
+              if (replay.kind !== kind) throw new WorkspaceError('IDEMPOTENCY_MISMATCH');
+              return {
+                result: {
+                  versionId: replay.id,
+                  number: replay.number,
+                  kind,
+                  replayed: true,
+                  warnings: 0,
+                  outboxIds: [],
+                },
+                audit: null,
+              };
+            }
+            // Serialises publishes of this project (and orders them after any save in flight).
+            const locked = await tx.$queryRaw<{ id: string; revision: number }[]>`
             SELECT id, revision FROM app.site_drafts
              WHERE workspace_id = ${scope.workspaceId}::uuid AND project_id = ${project.id}::uuid
              FOR UPDATE`;
-          const draftRow = locked[0];
-          if (!draftRow) throw new WorkspaceError('NO_DRAFT');
-          if (draftRow.revision !== expectedRevision) throw new WorkspaceError('DRAFT_CONFLICT');
-          const draft = await tx.siteDraft.findUniqueOrThrow({
-            where: { id: draftRow.id },
-            select: { config: true },
-          });
-          const parsed = parseSiteConfig(draft.config);
-          const pre = runPreflight({
-            config: draft.config,
-            kind,
-            template: await templateConfig(tx, project.templateId),
-          });
-          if (!parsed.ok || !pre.ok) {
-            const fields: Record<string, string> = {};
-            pre.checks
-              .filter((c) => c.level === 'blocking')
-              .slice(0, 10)
-              .forEach((c, i) => {
-                fields[`check.${i}`] = c.where ? `${c.where}: ${c.message}` : c.message;
-              });
-            throw new WorkspaceError('PREFLIGHT_BLOCKED', fields);
-          }
-          const config = parsed.config;
-          const assets = await snapshotAssets(tx, config);
-          const checksum = versionChecksum(config, assets);
-          // FR-PUB-06: with the policy on, Live takes only content a client approved (rollback is not a publish).
-          if (
-            kind === 'live' &&
-            (await approvalRequired(tx, scope)) &&
-            !(await contentApproved(tx, project.id, checksum))
-          )
-            throw new WorkspaceError('APPROVAL_REQUIRED');
-          const version = await tx.siteVersion.create({
-            data: {
-              workspaceId: scope.workspaceId,
-              projectId: project.id,
+            const draftRow = locked[0];
+            if (!draftRow) throw new WorkspaceError('NO_DRAFT');
+            if (draftRow.revision !== expectedRevision) throw new WorkspaceError('DRAFT_CONFLICT');
+            const draft = await tx.siteDraft.findUniqueOrThrow({
+              where: { id: draftRow.id },
+              select: { config: true },
+            });
+            const parsed = parseSiteConfig(draft.config);
+            const hostnames = await addressesOf(tx, project.id);
+            const pre = runPreflight({
+              config: draft.config,
               kind,
-              config,
-              assets,
-              schemaVersion: config.schemaVersion,
-              checksum,
-              sourceDraftRevision: expectedRevision,
-              note,
-              publishKey,
-            },
-            select: { id: true, number: true },
-          });
-          await tx.sitePointer.upsert({
-            where: {
-              workspaceId_projectId_kind: { workspaceId: scope.workspaceId, projectId: project.id, kind },
-            },
-            create: {
-              workspaceId: scope.workspaceId,
-              projectId: project.id,
-              kind,
-              siteVersionId: version.id,
-            },
-            update: { siteVersionId: version.id },
-            select: { id: true },
-          });
-          const outboxIds = kind === 'live' ? [await hostsChanged(tx, scope, project.id)] : [];
-          if (kind === 'live') outboxIds.push(...(await goLive(tx, scope, project)));
-          const warnings = pre.checks.filter((c) => c.level === 'warning').length;
-          return {
-            result: {
-              versionId: version.id,
-              number: version.number,
-              kind,
-              replayed: false,
-              warnings,
-              outboxIds,
-            },
-            audit: {
-              targetType: 'site_version',
-              targetId: version.id,
-              projectId: project.id,
-              metadata: {
+              template: await templateConfig(tx, project.templateId),
+              hostnames,
+              brandCleared: await brandCleared(tx, project.id),
+            });
+            const brand = pre.checks.find((c) => c.rule === 'brand-name' && c.level === 'blocking');
+            if (brand && kind === 'live') {
+              heldForBrand = {
+                projectId: project.id,
+                details: `Live publishing was held by the brand-name check. ${brand.message} Addresses: ${
+                  hostnames.join(', ') || 'none'
+                }.`.slice(0, 2000),
+              };
+            }
+            if (!parsed.ok || !pre.ok) {
+              const fields: Record<string, string> = {};
+              pre.checks
+                .filter((c) => c.level === 'blocking')
+                .slice(0, 10)
+                .forEach((c, i) => {
+                  fields[`check.${i}`] = c.where ? `${c.where}: ${c.message}` : c.message;
+                });
+              throw new WorkspaceError('PREFLIGHT_BLOCKED', fields);
+            }
+            // P3 S10b (FR-ABU-02): a new account publishes to Live at most 3 times in its first 24 hours.
+            if (kind === 'live') {
+              const allowed = await tx.$queryRaw<{ ok: boolean }[]>`
+              SELECT app.new_account_live_publish_allowed() AS ok`;
+              if (allowed[0]?.ok !== true) throw new WorkspaceError('NEW_ACCOUNT_LIMIT');
+            }
+            const config = parsed.config;
+            const assets = await snapshotAssets(tx, config);
+            const checksum = versionChecksum(config, assets);
+            // FR-PUB-06: with the policy on, Live takes only content a client approved (rollback is not a publish).
+            if (
+              kind === 'live' &&
+              (await approvalRequired(tx, scope)) &&
+              !(await contentApproved(tx, project.id, checksum))
+            )
+              throw new WorkspaceError('APPROVAL_REQUIRED');
+            const version = await tx.siteVersion.create({
+              data: {
+                workspaceId: scope.workspaceId,
+                projectId: project.id,
                 kind,
-                number: version.number,
-                draft_revision: expectedRevision,
-                warnings,
-                images: Object.keys(assets).length,
-                has_note: note !== null,
+                config,
+                assets,
+                schemaVersion: config.schemaVersion,
+                checksum,
+                sourceDraftRevision: expectedRevision,
+                note,
+                publishKey,
               },
-            },
-          };
-        },
-      );
+              select: { id: true, number: true },
+            });
+            await tx.sitePointer.upsert({
+              where: {
+                workspaceId_projectId_kind: { workspaceId: scope.workspaceId, projectId: project.id, kind },
+              },
+              create: {
+                workspaceId: scope.workspaceId,
+                projectId: project.id,
+                kind,
+                siteVersionId: version.id,
+              },
+              update: { siteVersionId: version.id },
+              select: { id: true },
+            });
+            const outboxIds = kind === 'live' ? [await hostsChanged(tx, scope, project.id)] : [];
+            if (kind === 'live') outboxIds.push(...(await goLive(tx, scope, project)));
+            const warnings = pre.checks.filter((c) => c.level === 'warning').length;
+            return {
+              result: {
+                versionId: version.id,
+                number: version.number,
+                kind,
+                replayed: false,
+                warnings,
+                outboxIds,
+              },
+              audit: {
+                targetType: 'site_version',
+                targetId: version.id,
+                projectId: project.id,
+                metadata: {
+                  kind,
+                  number: version.number,
+                  draft_revision: expectedRevision,
+                  warnings,
+                  images: Object.keys(assets).length,
+                  has_note: note !== null,
+                },
+              },
+            };
+          },
+        );
+      let outcome: Awaited<ReturnType<typeof run>>;
+      try {
+        outcome = await run();
+      } catch (error) {
+        // P3 S10b: a Live publish held by the brand-name check files the platform's report (its own transaction,
+        // since the refused publish rolled back); a failure to file is logged, the refusal still stands.
+        const held = heldForBrand as { projectId: string; details: string } | null;
+        if (held && error instanceof WorkspaceError && error.code === 'PREFLIGHT_BLOCKED') {
+          await fileSystemReport(
+            actorUserId,
+            input.workspaceId,
+            held.projectId,
+            'phishing',
+            held.details,
+          ).catch((fileError: unknown) => deps.logger?.error('publishing.brand_report_failed', fileError));
+        }
+        throw error;
+      }
       if (outcome.outboxIds.length)
         await deps.outbox.dispatch(requireId(input.workspaceId), outcome.outboxIds);
       const { outboxIds: _ignored, ...result } = outcome;
