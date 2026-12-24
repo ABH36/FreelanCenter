@@ -57,6 +57,11 @@ async function onboard(browser: Browser, label: string): Promise<Actor> {
 
   const auth = authPool();
   const userId = await userIdByEmail(auth, email);
+  // P3 S10b (FR-ABU-02): an account under 24 hours old publishes to Live at most 3 times; this journey publishes
+  // more often, so its accounts are made older (the limit itself is covered by the workspaces suite).
+  await auth.query("UPDATE identity.users SET created_at = now() - interval '2 days' WHERE id = $1", [
+    userId,
+  ]);
   await auth.end();
   await page.goto(`/w/${slug}/projects/new`);
   const workspaceId = await page.locator('input[name="workspaceId"]').first().inputValue();

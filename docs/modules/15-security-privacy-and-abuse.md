@@ -31,13 +31,20 @@ Every public or repeatable path, its limit, where the count lives and what happe
 | "Report abuse" form on every hosted site (`/_report`, P3 S10a)                    | 5 per IP and 20 per host per hour; 8 KB body; honeypot; same-origin POST; Turnstile when its keys are set; 30 per host per hour in the database | Upstash (memory fallback); Postgres          | App limits fall back to memory; the database cap fails closed                                              | `apps/sites/lib/report.test.ts`, `abuse-reports.test.ts` |
 | Public sites and dashboard (volume)                                               | Vercel's platform DDoS mitigation                                                                                                               | Vercel                                       | —                                                                                                          | Runbook below                                            |
 
-**Not in this baseline (gap register):** captcha on the review forms (with the client portal, P5), the abuse report link, its admin queue and the Safe-Browsing check (Phase 3, next slice S10), blocklists and full takedown (Phase 8), custom WAF rules (Vercel Pro, paid).
+**Not in this baseline (gap register):** captcha on the review forms (with the client portal, P5), the Web Risk key (off until the Owner sets up Google Cloud, DG-45), the Turnstile keys for the report form (after a domain, DG-33), full blocklists and per-project takedown (Phase 8), custom WAF rules (Vercel Pro, paid).
 
 ## Abuse reports (P3 S10a, FR-ABU-01; approved by the Owner 2026-12-23)
 
 - Every live site's footer links `/_report?page=<path>`, a platform page on the same host (site paths can never start with `_`). It names the host, asks for a category (phishing, scam, malware, copyright, other), details (10–2000 characters) and an optional e-mail, and files the report through `app.submit_abuse_report` (app_public). The reported workspace never sees who reported.
 - `app.abuse_reports` is a platform table: RLS forced, no tenant or visitor grant, workspace and project ids without foreign keys (a report outlives a deleted workspace).
 - Admin console → "Abuse reports": open, actioned, dismissed or all, newest first; an open report older than 24 hours is marked. Closing needs a decision and a reason (3–500 characters); taking a site offline is the workspace's suspend control. Listing and closing are audited (`admin.abuse_reports.listed`, `admin.abuse_report.resolved`).
+
+## Publish-time anti-phishing checks (P3 S10b, FR-ABU-02; plan approved by the Owner 2026-12-23)
+
+- **Brand names** (`packages/workspaces/src/brands.ts`): a business name or an address label that uses a bank, payment or government brand as whole words (case and punctuation ignored) is a blocking preflight check for Live and a warning for Staging. Only those brands are listed; everyday words and personal names that are also business names are left out on purpose. A held Live publish files one system abuse report (`source = system`, category phishing; not repeated while it is open). A platform admin who **dismisses** that report clears the project; "actioned" keeps it held.
+- **Link reputation** (`packages/providers/src/url-reputation.ts`): before a Live publish, the site's outbound links (at most 50) are checked against Google Web Risk (malware, social engineering, unwanted software). A listed link refuses the publish and files a system report. Off until `WEB_RISK_API_KEY` is set (DG-45); a lookup failure or timeout (5 s) never blocks publishing, it is logged as unchecked. Staging is not checked.
+- **No password fields:** no block renders a password, card or one-time-code input; the lead form's fields are a fixed list (name, phone, e-mail, message, date, service) and the schema has no field a tenant could turn into one (`packages/blocks/src/no-password.test.tsx`).
+- **New accounts:** an account under 24 hours old publishes to Live at most 3 times in that time (`app.new_account_live_publish_allowed`, counted from `site_versions.created_by`); the fourth attempt gets `NEW_ACCOUNT_LIMIT`. Staging is not limited.
 
 ## Runbook: an attack or abuse on a public path
 

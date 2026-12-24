@@ -165,6 +165,10 @@ const tenantTables = await withClient('bootstrap', async (op) => {
     'submit_abuse_report',
     'admin_list_abuse_reports',
     'admin_resolve_abuse_report',
+    // P3 S10b: publish-time checks for members (system reports, brand review, new-account limit).
+    'file_system_abuse_report',
+    'brand_review_cleared',
+    'new_account_live_publish_allowed',
   ].sort();
   check(
     `SECURITY DEFINER functions: exactly the ${expectedDefiners.length} expected, owned by svc_definer, search_path pinned`,

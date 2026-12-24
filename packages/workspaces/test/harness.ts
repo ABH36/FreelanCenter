@@ -100,12 +100,19 @@ export interface TestUser {
   email: string;
 }
 
-export async function createUser(options: { verified?: boolean } = {}): Promise<TestUser> {
+/**
+ * A test user. `established` (default true) dates the account two days back: P3 S10b limits a new account (under
+ * 24 hours) to 3 Live publishes, and suites that are not about that limit publish more often.
+ */
+export async function createUser(
+  options: { verified?: boolean; established?: boolean } = {},
+): Promise<TestUser> {
   const id = uuidv7();
   const email = `${unique('ws')}@example.test`;
   await auth.query(
-    `INSERT INTO identity.users (id, name, email, email_verified) VALUES ($1, 'Suite User', $2, $3)`,
-    [id, email, options.verified ?? true],
+    `INSERT INTO identity.users (id, name, email, email_verified, created_at)
+     VALUES ($1, 'Suite User', $2, $3, CASE WHEN $4 THEN now() - interval '2 days' ELSE now() END)`,
+    [id, email, options.verified ?? true, options.established ?? true],
   );
   return { id, email };
 }
