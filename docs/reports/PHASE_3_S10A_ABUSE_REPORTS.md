@@ -67,7 +67,11 @@ The Owner approved the live migration ("Live database migration: yes meri okay h
 | `test:live`                                              | two runs: 6 passed, 1 skipped (unchanged)                                                                                                                                                                                 |
 | Post-check (read-only)                                   | 17 migrations, none unfinished, latest S10a; the table exists                                                                                                                                                             |
 
-## 9. Open items
+## 9. Production check (2026-12-24)
+
+Merged in PR #126 (`e628a13`); deployed, health 200. The admin queue was checked in production together with S10b and S10c (`docs/reports/PHASE_3_S10C_BRAND_REVIEW.md`, section 9): the menu entry, the open filter with one system report, the "All" filter, and closing a report as dismissed with a reason all passed. A visitor report through a site's `/_report` page waits for a public domain (DG-33); it is covered by the E2E journey and `report.test.ts`.
+
+## 10. Open items
 
 - Owner actions (DG-45): the Turnstile keys for the `sites` project and the live migration OK.
 - S10b (FR-ABU-02) follows.

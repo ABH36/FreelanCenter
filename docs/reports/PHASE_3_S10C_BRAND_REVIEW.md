@@ -79,7 +79,25 @@ As for S10a and S10b, the migration ran **before** the merge, while production s
 | `test:live`                               | two runs: 6 passed, 1 skipped (unchanged)                                                                                                                                                                                |
 | Post-check (read-only)                    | 19 migrations, none unfinished, latest S10c; the new function exists; the admin function is still owned by `svc_definer`                                                                                                 |
 
-## 9. Open items
+## 9. Production check (2026-12-24): passed
 
-- The Owner's production check again (S10b steps 3–7 with "Send for review", and the S10a admin queue).
+Merged in PR #128 (`b159472`); production deploy check passed, health 200. The Owner's check, on a new test project (archived afterwards; nothing was published to Live), covered S10a, S10b and S10c together:
+
+| Step | Check                                                                                                                                                         | Result |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 3    | An emptied WhatsApp field stays empty after a reload; no WhatsApp link left in the preview                                                                    | PASS   |
+| 4    | Live: "Must fix" naming "SBI" with "use Send for review"; the reason under the greyed-out button; the "Send for review" button                                | PASS   |
+| 5    | "Send for review": the confirmation, the check now says it was sent, the button is gone                                                                       | PASS   |
+| 6    | The same after a reload                                                                                                                                       | PASS   |
+| 7    | Workspace audit log: "Sent for review by the platform team" (`site.brand_review_requested`)                                                                   | PASS   |
+| 8    | Admin menu right after the step-up, without a reload                                                                                                          | PASS   |
+| 9    | One open report: phishing, "Automatic check" (source system), details "Brand-name check … Business name: SBI Netbanking Help Desk. Addresses: …" (S10a queue) | PASS   |
+| 10   | "All" filter audited as `{"status":"all"}`                                                                                                                    | PASS   |
+| 11   | Dismissed with a reason; the report moves to Dismissed with the time and reason                                                                               | PASS   |
+| 12   | The SBI check is gone from the Live checks                                                                                                                    | PASS   |
+
+Notes from the check, no change needed: the queue names the source "Automatic check" and shows the site address with the workspace (the details name the business); a dismissal opens Live while the name still contains the brand, as decided (the platform team cleared it); the template's sample name in a page search title is its own blocking check, so the text under the button then asks to fix it. The console showed only the known extension entries.
+
+## 10. Open items
+
 - Next: DG-42 (Better Auth upgrade, plan approved 2026-12-24), then Phase 3 acceptance.
