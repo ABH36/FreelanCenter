@@ -1,6 +1,6 @@
 # Phase 3, slice S10b: publish-time anti-phishing checks (FR-ABU-02)
 
-**Status:** built on `feat/p3-s10b-publish-checks`; tests in section 5; **waiting for the Owner's approval** and the live migration OK (to run before the merge). **Date:** 2026-12-23 · **Requirements:** FR-ABU-02 (brand-name keyword blocklist, URL reputation check on publish, no password fields, rate limits on new-account publishing), FR-PUB-01/02 (publishing), SEC-05 (no personal data in logs) · **Modules:** 15, 06 · **Gap:** DG-45 · **Plan approved by the Owner 2026-12-23** ("okay plan approve hai or tumhari recommendation bhi sahi hai okay"). **Migration:** `20261224120000_p3_s10b_publish_checks`.
+**Status:** built on `feat/p3-s10b-publish-checks`; tests in section 5; **approved by the Owner 2026-12-24** ("yes i approve S10b"); live migration applied 2026-12-24 before the merge, with the Owner's OK (section 8). **Date:** 2026-12-23 · **Requirements:** FR-ABU-02 (brand-name keyword blocklist, URL reputation check on publish, no password fields, rate limits on new-account publishing), FR-PUB-01/02 (publishing), SEC-05 (no personal data in logs) · **Modules:** 15, 06 · **Gap:** DG-45 · **Plan approved by the Owner 2026-12-23** ("okay plan approve hai or tumhari recommendation bhi sahi hai okay"). **Migration:** `20261224120000_p3_s10b_publish_checks`.
 
 ## 1. Why
 
@@ -57,12 +57,20 @@ Branch `feat/p3-s10b-publish-checks` on `e628a13`. `prettier --check` on every c
 
 None for this slice while Web Risk is off. Turning it on is an Owner choice: 100,000 lookups a month free, then $0.50 per 1,000 (each Live publish uses one lookup per outbound link, at most 50).
 
-## 8. Live migration
+## 8. Live migration (2026-12-24, Owner-approved, before the merge)
 
-Not yet run. It needs the Owner's OK and runs before the merge, as for S10a. It only adds three functions and one column grant.
+The Owner approved the slice ("yes i approve S10b") and the live migration ("yes chala do okay") on 2026-12-24. As with S10a, the migration ran **before** the merge, while production still served `main`. It only adds three functions and one column grant, so the code on production kept working. The run was from the developer machine against the Supabase project as `migrator`. No secret, host name or user data was printed or stored.
+
+| Step                                                     | Result                                                                                                                                                                        |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read-only pre-check (read-only transaction, rolled back) | role `migrator`, not superuser, no BYPASSRLS, remote host; 17 migrations, none unfinished or rolled back, latest S10a; S10b not recorded; none of the three functions present |
+| `prisma migrate deploy` (`DB_TARGET=env`)                | applied `20261224120000_p3_s10b_publish_checks`                                                                                                                               |
+| `db:verify --target env`                                 | **53 passed, 0 failed** (the three new definer functions, executable by `app_user` only)                                                                                      |
+| `test:live`                                              | two runs: 6 passed, 1 skipped (unchanged)                                                                                                                                     |
+| Post-check (read-only)                                   | 18 migrations, none unfinished, latest S10b; the three functions exist                                                                                                        |
 
 ## 9. Open items
 
-- Owner: the live migration OK; optionally the Web Risk key (DG-45); the Turnstile keys after a domain (DG-33).
+- Owner: optionally the Web Risk key (DG-45); the Turnstile keys after a domain (DG-33).
 - S10a's production check result is still to be recorded.
 - Next: DG-42 (Better Auth upgrade, PR #118), then Phase 3 acceptance.
