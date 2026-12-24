@@ -18,17 +18,17 @@ Better Auth 1.7.12 + Prisma 7.10 (`adapter-pg`) through transaction-mode PgBounc
 
 **Mandatory configuration** (each one closes a spike finding):
 
-| Setting                                                                           | Reason                                                                                                       |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `verification.storeIdentifier: 'hashed'`                                          | default stores reset tokens/OAuth state in plain text (F-1, FR-AUTH-04)                                      |
-| `advanced.disableOriginCheck: false`                                              | default turns CSRF/origin checks off under test runners (F-2)                                                |
-| `advanced.ipAddress` set to the deployment's trusted client-IP header             | an untrusted `x-forwarded-for` lets clients evade the rate limit (F-5)                                       |
-| explicit `rateLimit.customRules` and `twoFactor.accountLockout`                   | defaults are generous (F-6)                                                                                  |
-| `emailAndPassword.requireEmailVerification`, `revokeSessionsOnPasswordReset`      | FR-AUTH-01/04                                                                                                |
-| `account.encryptOAuthTokens: true`, plus dropping `id_token` in the account hooks | provider access/id tokens are otherwise stored in plain text (F-10); 1.7.12 never encrypts `id_token` (S4-6) |
-| `telemetry.enabled: false`                                                        | no undeclared processor                                                                                      |
-| plugin subpath imports only                                                       | the plugins barrel is very slow to load (F-8)                                                                |
-| exact version pin (1.7.14 since P3); re-run Spike F on every Better Auth upgrade  | two unsafe defaults (F-1, F-2) were only visible by testing                                                  |
+| Setting                                                                             | Reason                                                                                                       |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `verification.storeIdentifier: 'hashed'`                                            | default stores reset tokens/OAuth state in plain text (F-1, FR-AUTH-04)                                      |
+| `advanced.disableOriginCheck: false`                                                | default turns CSRF/origin checks off under test runners (F-2)                                                |
+| `advanced.ipAddress` set to the deployment's trusted client-IP header               | an untrusted `x-forwarded-for` lets clients evade the rate limit (F-5)                                       |
+| explicit `rateLimit.customRules` and `twoFactor.accountLockout`                     | defaults are generous (F-6)                                                                                  |
+| `emailAndPassword.requireEmailVerification`, `revokeSessionsOnPasswordReset`        | FR-AUTH-01/04                                                                                                |
+| `account.encryptOAuthTokens: true`, plus dropping `id_token` in the account hooks   | provider access/id tokens are otherwise stored in plain text (F-10); 1.7.12 never encrypts `id_token` (S4-6) |
+| `telemetry.enabled: false`                                                          | no undeclared processor                                                                                      |
+| plugin subpath imports only                                                         | the plugins barrel is very slow to load (F-8)                                                                |
+| exact version pin (1.7.30 since DG-42); re-run Spike F on every Better Auth upgrade | two unsafe defaults (F-1, F-2) were only visible by testing                                                  |
 
 ## Still not verified
 
@@ -66,6 +66,16 @@ Better Auth 1.7.12 issues a session on three paths its two-factor hook does not 
   - Evidence: unit tests, product auth suite section 9 (a factor survives two rotations, and a retired version cannot read its factors).
   - Runbook: module 01.
   - Reason: P3 S0 finding S0-1. A factor enrolled under one key was unreadable under another, and the only way out was a manual reset.
+
+## P3 addition: Better Auth 1.7.30 (DG-42; plan approved by the Owner 2026-12-24, the pin change waits for the Owner's approval of this slice)
+
+- **Upgrade 1.7.14 → 1.7.30** (released 2026-12-07, past the SEC-13 two-week age; Dependabot #118, which this replaces). Only the Better Auth packages changed in the lockfile (`@better-auth/*` 1.7.30, `@better-auth/utils` 0.5.2, `better-call` 1.4.6).
+- **Release notes 1.7.15–1.7.30** (read in full): no breaking change, no new column or table for the core models, the two-factor plugin or the Prisma adapter, so **no migration**. Fixes in paths we use: email verification and change-email links bound to the account they were issued to, wildcard `trustedOrigins` matching (1.7.16), revoked sessions and cookies on revoke (1.7.16, 1.7.22, 1.7.28), two-factor enrolment keeping the session creation time (1.7.29), backup codes reading fresh user state (1.7.28), POST requests without a body on Next.js (1.7.27). The phone-number fix (GHSA-q747-mqgr-4gh7, 1.7.16) removes the DG-43 audit exception.
+- **Spike F:** 36/36 on four fresh-volume runs (`spikes/spike-f-better-auth/results/spike-f-results.json`). Product auth suite: unit 163/163, integration 213/213 (pin, CSRF origin check, TOTP lockout, captcha, DG-22, S4-6, S8-1).
+- **Re-checks required by this ADR, read in the 1.7.30 package:**
+  - (a) The two-factor plugin still challenges only `/sign-in/email|username|phone-number`, so the DG-22 hook stays.
+  - (b) Session-creating paths in the features we enable: email sign-in, Google (`/callback/` and the ID-token form of `/sign-in/social`), the sign-in after `/verify-email`, and the two-factor steps; the hook covers the three that bypass the plugin. The other session-creating files are plugins we do not enable (admin, anonymous, device authorization, email OTP, magic link, phone number, SIWE, username). The earlier count of 18 files could not be compared like for like (the search used then is not recorded); the list is recorded here instead.
+  - (c) `/two-factor/verify-totp` and `/verify-backup-code` still apply the lockout and the attempt counter only during sign-in (`isSignIn`), so the S8-1 hook stays; `encryptOAuthTokens` still stores `id_token` in plain text, so the S4-6 hook stays.
 
 ## Consequences
 

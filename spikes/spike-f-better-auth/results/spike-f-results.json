@@ -1,6 +1,6 @@
 {
-  "executedAt": "2026-11-13T18:04:28.414Z",
-  "betterAuth": "1.7.14",
+  "executedAt": "2026-12-24T11:47:49.659Z",
+  "betterAuth": "1.7.30",
   "results": {
     "roleSplit": {
       "app_user->identity.users": "42501",
@@ -23,8 +23,8 @@
     "httpsCookie": "__Secure-better-auth.session_token=<redacted>; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=Lax",
     "sessionTokenAtRest": "plain",
     "signInTimingMs": {
-      "existingMedian": 233,
-      "unknownMedian": 179
+      "existingMedian": 155,
+      "unknownMedian": 168
     },
     "totpLockout": {
       "wrongCodeStatuses": [
@@ -65,7 +65,7 @@
       "sessionReads": 120,
       "signInErrors": 0,
       "mismatches": 0,
-      "totalMs": 7593,
+      "totalMs": 8953,
       "poolSize": 2
     },
     "csrf": {

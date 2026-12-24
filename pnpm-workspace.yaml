@@ -45,7 +45,3 @@ auditConfig:
     # only in build and dev tooling (@sentry/nextjs build plugin, eslint, vite/vitest) on our own fixed globs;
     # no request path passes user input to it. DG-38.
     - GHSA-fc5q-39xc-vjpf
-    # better-auth <1.7.16: phone numbers can be claimed before verification (high). Only the phone-number plugin is
-    # affected; the platform uses twoFactor and captcha only (packages/auth/src/auth.ts). ADR-006 pins 1.7.14 until the
-    # verified upgrade (DG-42), which removes this entry. Owner-approved 2026-12-23. DG-43.
-    - GHSA-q747-mqgr-4gh7
