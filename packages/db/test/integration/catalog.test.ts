@@ -292,6 +292,7 @@ describe('functions', () => {
       'approve_review_version',
       // P3 S10b: publish-time checks for members.
       'brand_review_cleared',
+      'brand_review_state',
       'catalog_template_for_draft',
       'current_member_role',
       'file_system_abuse_report',
@@ -433,6 +434,7 @@ describe('functions', () => {
       'file_system_abuse_report',
       'brand_review_cleared',
       'new_account_live_publish_allowed',
+      'brand_review_state',
     ]) {
       expect(await executors(fn), fn).toEqual(['app_user']);
     }

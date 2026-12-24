@@ -146,14 +146,14 @@ async function reportsFor(projectId: string) {
 }
 
 /** What app.admin_resolve_abuse_report does (that function and its step-up are covered by the db suite). */
-async function dismiss(reportId: string) {
+async function dismiss(reportId: string, status: 'dismissed' | 'actioned' = 'dismissed') {
   const client = await migrator.connect();
   try {
     await client.query('BEGIN');
     await client.query('SET LOCAL ROLE svc_definer');
     await client.query(
-      "UPDATE app.abuse_reports SET status = 'dismissed', resolved_by = $2, resolved_at = now(), resolution_note = 'Own bank branch, verified' WHERE id = $1",
-      [reportId, uuidv7()],
+      "UPDATE app.abuse_reports SET status = $3::app.abuse_status, resolved_by = $2, resolved_at = now(), resolution_note = 'Reviewed by the platform team' WHERE id = $1",
+      [reportId, uuidv7(), status],
     );
     await client.query('COMMIT');
   } finally {
@@ -176,7 +176,8 @@ describe('brand-name check', () => {
     const reports = await reportsFor(p.projectId);
     expect(reports).toHaveLength(1);
     expect(reports[0]).toMatchObject({ category: 'phishing', status: 'open', source: 'system' });
-    expect(reports[0]!.details).toContain('brand-name check');
+    expect(reports[0]!.details).toContain('Brand-name check');
+    expect(reports[0]!.details).toContain('SBI Netbanking Help Desk');
   });
 
   it("a platform admin's dismissal clears the project, and Live publishing goes through", async () => {
@@ -195,6 +196,65 @@ describe('brand-name check', () => {
     await p.change({ name: 'Sbinder Fitness Upiter' });
     const live = await publishing.preflight(p.ws.owner.id, p.at({ kind: 'live' }));
     expect(live.checks.some((c) => c.rule === 'brand-name')).toBe(false);
+  });
+});
+
+describe('brand review request (P3 S10c)', () => {
+  it('"Send for review" files one report and audits it once; the checks then say it is waiting', async () => {
+    const p = await project();
+    await p.change({ name: 'Paytm KYC Update Centre' });
+    const before = await publishing.preflight(p.ws.owner.id, p.at({ kind: 'live' }));
+    expect(before.brandReview).toBe('none');
+    expect(before.checks.find((c) => c.rule === 'brand-name')!.message).toContain('Send for review');
+    // Editors cannot ask (Live is for owners and admins).
+    expect(await code(publishing.requestBrandReview(p.editor, p.at({})))).toBe('FORBIDDEN');
+    expect(await publishing.requestBrandReview(p.ws.owner.id, p.at({}))).toEqual({
+      brandReview: 'pending',
+      requested: true,
+    });
+    expect(await publishing.requestBrandReview(p.ws.owner.id, p.at({}))).toEqual({
+      brandReview: 'pending',
+      requested: false,
+    });
+    const reports = await reportsFor(p.projectId);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({ category: 'phishing', status: 'open', source: 'system' });
+    const scope = (await db.resolveTenantScope(p.ws.owner.id, p.ws.id))!;
+    const audited = await db.withTenant(scope, (tx) =>
+      tx.auditLog.findMany({ where: { projectId: p.projectId, action: 'site.brand_review_requested' } }),
+    );
+    expect(audited).toHaveLength(1);
+    const after = await publishing.preflight(p.ws.owner.id, p.at({ kind: 'live' }));
+    expect(after.brandReview).toBe('pending');
+    expect(after.checks.find((c) => c.rule === 'brand-name')).toMatchObject({ level: 'blocking' });
+    expect(after.checks.find((c) => c.rule === 'brand-name')!.message).toContain('sent to the platform team');
+    // A Live attempt while it waits files nothing more.
+    expect(await code(p.publishLive())).toBe('PREFLIGHT_BLOCKED');
+    expect(await reportsFor(p.projectId)).toHaveLength(1);
+  });
+
+  it('a site without a held name needs no review; a cleared one neither', async () => {
+    const p = await project();
+    expect(await code(publishing.requestBrandReview(p.ws.owner.id, p.at({})))).toBe('NO_REVIEW_NEEDED');
+    await p.change({ name: 'ICICI Loan Desk' });
+    await publishing.requestBrandReview(p.ws.owner.id, p.at({}));
+    await dismiss((await reportsFor(p.projectId))[0]!.id);
+    expect((await publishing.preflight(p.ws.owner.id, p.at({ kind: 'live' }))).brandReview).toBe('cleared');
+    expect(await code(publishing.requestBrandReview(p.ws.owner.id, p.at({})))).toBe('NO_REVIEW_NEEDED');
+    expect((await p.publishLive()).kind).toBe('live');
+  });
+
+  it('a name the platform team held stays held: no new request, no new report on publishing', async () => {
+    const p = await project();
+    await p.change({ name: 'UIDAI Aadhaar Seva Kendra' });
+    await publishing.requestBrandReview(p.ws.owner.id, p.at({}));
+    await dismiss((await reportsFor(p.projectId))[0]!.id, 'actioned');
+    const live = await publishing.preflight(p.ws.owner.id, p.at({ kind: 'live' }));
+    expect(live.brandReview).toBe('held');
+    expect(live.checks.find((c) => c.rule === 'brand-name')!.message).toContain('did not clear it');
+    expect(await code(publishing.requestBrandReview(p.ws.owner.id, p.at({})))).toBe('BRAND_REVIEW_CLOSED');
+    expect(await code(p.publishLive())).toBe('PREFLIGHT_BLOCKED');
+    expect(await reportsFor(p.projectId)).toHaveLength(1);
   });
 });
 

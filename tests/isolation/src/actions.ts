@@ -100,6 +100,8 @@ export const SERVER_ACTIONS: Record<string, ActionRegistration> = {
   preflightAction: { service: 'preflight', selectors: ['workspaceId', 'projectId'] },
   publishAction: { service: 'publish', selectors: ['workspaceId', 'projectId'] },
   createStagingLinkAction: { service: 'createStagingLink', selectors: ['workspaceId', 'projectId'] },
+  // P3 S10c: the brand-name review request (owners and admins).
+  requestBrandReviewAction: { service: 'requestBrandReview', selectors: ['workspaceId', 'projectId'] },
   revokeStagingLinkAction: { service: 'revokeStagingLink', selectors: ['workspaceId', 'stagingLinkId'] },
   // P3 S7b: rollback and restore into the draft (FR-PUB-03). The version id is resolved inside the actor's project.
   rollbackAction: { service: 'rollback', selectors: ['workspaceId', 'projectId', 'siteVersionId'] },

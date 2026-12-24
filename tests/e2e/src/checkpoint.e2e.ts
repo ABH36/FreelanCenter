@@ -1158,6 +1158,66 @@ test("B cannot open A's editor or A's draft preview", async () => {
 
 // P2 (NFR-A11Y-01: WCAG 2.1 AA for the dashboard and the reference templates): the dashboard pages a freelancer uses
 // every day, signed in, with data on them.
+// P3 S10c (FR-ABU-02; production check 2026-12-24): a bank name holds Live, and the disabled Live button cannot ask
+// for the review, so the panel offers "Send for review"; the checks then say it is waiting. A business detail the
+// person empties is removed, not brought back from the template.
+test('a bank name holds Live until the platform team reviews it; "Send for review" asks once', async () => {
+  test.setTimeout(180_000);
+  const page = a.page;
+  await page.goto(`/w/${a.slug}/projects/${projectId}/editor`);
+  const nav = page.getByRole('navigation', { name: 'Site parts' });
+  const status = page.getByTestId('save-status');
+  await nav.getByRole('button', { name: 'Business details' }).click();
+  const name = page.getByRole('textbox', { name: 'Name', exact: true });
+  await expect(name).toBeEnabled({ timeout: 30_000 });
+  const before = await name.inputValue();
+  const whatsapp = page.getByRole('textbox', { name: 'Whatsapp(optional)', exact: true });
+  const whatsappBefore = await whatsapp.inputValue();
+  await name.fill(`HDFC Netbanking Help ${run}`);
+  await whatsapp.fill('');
+  await expect(status).toHaveText('All changes saved', { timeout: 30_000 });
+
+  // The emptied field is gone from the stored draft (not kept from the template).
+  const app = appPool();
+  try {
+    const stored = await asTenant(app, a.workspaceId, a.userId, (c) =>
+      c.query<{ business: Record<string, unknown> }>(
+        "SELECT config->'business' AS business FROM app.site_drafts WHERE project_id = $1",
+        [projectId],
+      ),
+    );
+    expect(stored.rows[0]!.business['name']).toBe(`HDFC Netbanking Help ${run}`);
+    expect('whatsapp' in stored.rows[0]!.business).toBe(false);
+  } finally {
+    await app.end();
+  }
+
+  await nav.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.getByText('Live (public website)').click();
+  const checks = page.getByRole('list', { name: 'Checks' });
+  await expect(checks.getByText(/uses "HDFC"/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Publish to Live' })).toBeDisabled();
+  await expect(page.getByTestId('publish-blocked-reason')).toHaveText(
+    'Live publishing waits for the review by the platform team (see the check above).',
+  );
+  await page.getByRole('button', { name: 'Send for review' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: /Sent to the platform team for review/ }),
+  ).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(checks.getByText(/sent to the platform team for review/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send for review' })).toHaveCount(0);
+
+  // Put the name and the WhatsApp number back for the checks that follow.
+  await nav.getByRole('button', { name: 'Business details' }).click();
+  await expect(name).toBeEnabled({ timeout: 30_000 });
+  await name.fill(before);
+  if (whatsappBefore)
+    await page.getByRole('textbox', { name: 'Whatsapp(optional)', exact: true }).fill(whatsappBefore);
+  await expect(status).toHaveText('All changes saved', { timeout: 30_000 });
+});
+
 test('the dashboard pages pass axe (WCAG 2.1 A and AA)', async () => {
   // Eleven pages on a development server that compiles each on first use (P3 S3 added the editor).
   test.setTimeout(300_000);

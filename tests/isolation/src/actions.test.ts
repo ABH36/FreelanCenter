@@ -445,6 +445,9 @@ const CALLS: Record<string, (actor: string, s: Selectors) => Promise<unknown>> =
     const l = await publishing.createStagingLink(a, { workspaceId: s.workspaceId, projectId: s.projectId });
     return { created: Boolean(l.id) };
   },
+  // P3 S10c: the probe site has no brand name, so the own call answers NO_REVIEW_NEEDED; a foreign id stays NOT_FOUND.
+  requestBrandReview: (a, s) =>
+    publishing.requestBrandReview(a, { workspaceId: s.workspaceId, projectId: s.projectId }),
   revokeStagingLink: (a, s) =>
     publishing.revokeStagingLink(a, { workspaceId: s.workspaceId, linkId: s.stagingLinkId }),
   // P3 S7b. Reads return ids and a flag only. The own version is a staging one, so the own rollback answers

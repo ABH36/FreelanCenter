@@ -67,6 +67,7 @@ export function touchedParts(before: SiteConfig, after: SiteConfig, ops: readonl
     const op = raw as { op: string; pageId?: string; sectionId?: string };
     switch (op.op) {
       case 'updateBusiness':
+      case 'setBusiness':
       case 'restoreBusiness':
         parts.add('business');
         break;

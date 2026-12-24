@@ -23,6 +23,9 @@ const themePatch = z.strictObject({
 
 export const patchOperationSchema = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('updateBusiness'), value: businessPatch }),
+  // P3 S10c: the whole business block, as the editor's form holds it; a field left empty is removed (updateBusiness
+  // merges, so it can never take a phone number or an address line away).
+  z.strictObject({ op: z.literal('setBusiness'), value: siteConfigSchema.shape.business }),
   z.strictObject({ op: z.literal('updateTheme'), value: themePatch }),
   z.strictObject({
     op: z.literal('updatePage'),
@@ -108,6 +111,9 @@ export function applyPatch(current: SiteConfig, rawPatch: unknown): PatchResult 
     switch (op.op) {
       case 'updateBusiness':
         draft.business = deepMerge(draft.business, op.value) as SiteConfig['business'];
+        break;
+      case 'setBusiness':
+        draft.business = structuredClone(op.value) as SiteConfig['business'];
         break;
       case 'updateTheme':
         draft.theme = deepMerge(draft.theme, op.value) as SiteConfig['theme'];

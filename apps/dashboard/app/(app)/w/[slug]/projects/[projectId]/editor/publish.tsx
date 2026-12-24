@@ -12,15 +12,18 @@
  *   - The live address is shown with a note: it opens only once the sites domain exists (DG-11, DG-33).
  *   - P3 S8b (FR-PUB-06): with the workspace policy on, Live is offered only for content a client approved
  *     exactly; the button says why otherwise (the server and the database refuse it too, APPROVAL_REQUIRED).
+ *   - P3 S10c (FR-ABU-02): a bank, payment or government brand holds Live until the platform team reviews it. The
+ *     disabled Live button cannot ask for that, so owners and admins get "Send for review" under the checks.
  */
 import { useCallback, useEffect, useState } from 'react';
-import type { PreflightCheck } from '@platform/workspaces';
+import type { BrandReviewState, PreflightCheck } from '@platform/workspaces';
 import {
   type ClientPublishingStatus,
   createStagingLinkAction,
   preflightAction,
   publishAction,
   publishingStatusAction,
+  requestBrandReviewAction,
   revokeStagingLinkAction,
 } from '@/app/actions/publishing';
 import { type ClientFeedback, reviewFeedbackAction } from '@/app/actions/review';
@@ -85,7 +88,11 @@ export function PublishPanel({
 }: PublishPanelProps) {
   const [status, setStatus] = useState<ClientPublishingStatus | null>(null);
   const [kind, setKind] = useState<Kind>('staging');
-  const [checks, setChecks] = useState<{ ok: boolean; checks: PreflightCheck[] } | null>(null);
+  const [checks, setChecks] = useState<{
+    ok: boolean;
+    checks: PreflightCheck[];
+    brandReview: BrandReviewState;
+  } | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -108,7 +115,7 @@ export function PublishPanel({
       // P3 S8a: whether the client approved what is on staging now.
       const f = await reviewFeedbackAction(target);
       if (f.ok) setApprovals(f.value.approvals);
-      if (p.ok) setChecks({ ok: p.value.ok, checks: p.value.checks });
+      if (p.ok) setChecks({ ok: p.value.ok, checks: p.value.checks, brandReview: p.value.brandReview });
       else setProblem(p.error);
     },
     [target, prepare],
@@ -130,9 +137,32 @@ export function PublishPanel({
       ? 'This workspace needs the client to approve this exact content before it goes live. Publish it to Staging, send a review link and wait for the approval. Any change after the approval needs a new one.'
       : !checks
         ? 'Checking the site…'
-        : !checks.ok
-          ? `Fix the ${checks.checks.filter((c) => c.level === 'blocking').length === 1 ? 'item' : 'items'} marked "Must fix" above to publish to ${kind === 'live' ? 'Live' : 'Staging'}.`
-          : null;
+        : !checks.ok && checks.checks.every((c) => c.level !== 'blocking' || c.rule === 'brand-name')
+          ? 'Live publishing waits for the review by the platform team (see the check above).'
+          : !checks.ok
+            ? `Fix the ${checks.checks.filter((c) => c.level === 'blocking').length === 1 ? 'item' : 'items'} marked "Must fix" above to publish to ${kind === 'live' ? 'Live' : 'Staging'}.`
+            : null;
+
+  // P3 S10c: the brand-name check holds Live and no review was asked for yet.
+  const canAskReview =
+    kind === 'live' &&
+    canPublishLive &&
+    checks?.brandReview === 'none' &&
+    checks.checks.some((c) => c.rule === 'brand-name' && c.level === 'blocking');
+
+  const askReview = async () => {
+    setBusy(true);
+    setProblem('');
+    setMessage('');
+    const result = await requestBrandReviewAction(target);
+    setBusy(false);
+    if (!result.ok) setProblem(result.error);
+    else
+      setMessage(
+        'Sent to the platform team for review. Live publishing opens once they clear it; the checks above show where it stands.',
+      );
+    await refresh(kind);
+  };
 
   const publish = async () => {
     setBusy(true);
@@ -289,6 +319,16 @@ export function PublishPanel({
           Checks before publishing to {kind === 'live' ? 'Live' : 'Staging'}
         </h3>
         {checks ? <CheckList checks={checks.checks} /> : <p className="text-sm text-slate-600">Checking…</p>}
+        {canAskReview ? (
+          <button
+            type="button"
+            onClick={() => void askReview()}
+            disabled={busy}
+            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-50 disabled:opacity-50"
+          >
+            Send for review
+          </button>
+        ) : null}
       </section>
 
       <div className="space-y-2">

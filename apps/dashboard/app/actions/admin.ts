@@ -17,6 +17,8 @@ export async function adminStepUpAction(_prev: ActionState, form: FormData): Pro
     await (await adminService()).stepUp(principal, field(form, 'code'), await totpVerifier());
   });
   if (state.error) return state;
+  // P3 S10c: the console menu is drawn by the admin layout, which was rendered before the step-up; refresh it.
+  revalidatePath('/admin', 'layout');
   redirect('/admin/workspaces');
 }
 

@@ -269,7 +269,8 @@ export function Editor({
     const formTarget = change.selection;
     const operations =
       change.selection.kind === 'business'
-        ? [{ op: 'updateBusiness', value: change.value }]
+        ? // P3 S10c: the whole form, so a field the person emptied is removed (not kept from the template).
+          [{ op: 'setBusiness', value: change.value }]
         : change.selection.kind === 'theme'
           ? [{ op: 'updateTheme', value: themePatchValue(change.value as Config['theme']) }]
           : [

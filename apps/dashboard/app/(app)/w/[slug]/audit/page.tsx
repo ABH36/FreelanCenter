@@ -35,6 +35,8 @@ const ACTION_LABELS: Record<string, string> = {
   'review.comment_reopened': 'Client comment opened again',
   // P3 S8b.
   'workspace.client_approval_policy_changed': 'Client approval before Live changed',
+  // P3 S10c.
+  'site.brand_review_requested': 'Sent for review by the platform team',
 };
 
 /** P3 S8c (DG-37 (j)): what changed, from the row's metadata, for the events whose label alone does not say. */

@@ -130,4 +130,25 @@ describe('page operations (P3 S4, FR-BLD-03)', () => {
     const r = applyPatch(base(), [{ op: 'movePage', pageId: 'about', toIndex: 0 }]);
     expect(r.ok && r.config.pages.map((p) => p.id)).toEqual(['about', 'home']);
   });
+
+  it('P3 S10c: setBusiness replaces the block, so a field left out is removed; updateBusiness keeps it', () => {
+    const cfg = base();
+    const {
+      phone: _phone,
+      whatsapp: _whatsapp,
+      ...rest
+    } = { ...cfg.business, phone: '+919811111111', whatsapp: '+919811111111' };
+    const merged = applyPatch(cfg, [{ op: 'updateBusiness', value: { phone: '+919811111111' } }]);
+    expect(merged.ok && merged.config.business.phone).toBe('+919811111111');
+    if (!merged.ok) return;
+    const kept = applyPatch(merged.config, [{ op: 'updateBusiness', value: rest }]);
+    expect(kept.ok && kept.config.business.phone).toBe('+919811111111');
+    const set = applyPatch(merged.config, [{ op: 'setBusiness', value: rest }]);
+    expect(set.ok).toBe(true);
+    expect(set.ok && 'phone' in set.config.business).toBe(false);
+    expect(set.ok && set.config.business.name).toBe(cfg.business.name);
+    // The whole block must still be valid: no name is refused.
+    const { name: _name, ...nameless } = rest;
+    expect(applyPatch(merged.config, [{ op: 'setBusiness', value: nameless }]).ok).toBe(false);
+  });
 });

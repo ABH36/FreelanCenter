@@ -169,6 +169,8 @@ const tenantTables = await withClient('bootstrap', async (op) => {
     'file_system_abuse_report',
     'brand_review_cleared',
     'new_account_live_publish_allowed',
+    // P3 S10c: where a brand-name review stands.
+    'brand_review_state',
   ].sort();
   check(
     `SECURITY DEFINER functions: exactly the ${expectedDefiners.length} expected, owned by svc_definer, search_path pinned`,

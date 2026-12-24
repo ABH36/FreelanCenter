@@ -44,6 +44,9 @@ export type WorkspaceErrorCode =
   | 'UPLOAD_RATE_LIMITED'
   // P3 S10b: a new account's Live publishes in its first 24 hours (FR-ABU-02).
   | 'NEW_ACCOUNT_LIMIT'
+  // P3 S10c: the brand-name review request.
+  | 'NO_REVIEW_NEEDED'
+  | 'BRAND_REVIEW_CLOSED'
   // P3 S7a: publishing.
   | 'PREFLIGHT_BLOCKED'
   | 'NOT_PUBLISHED'
@@ -59,6 +62,9 @@ const MESSAGES: Record<WorkspaceErrorCode, string> = {
   UPLOAD_RATE_LIMITED: 'You have uploaded many images recently. Try again in an hour.',
   NEW_ACCOUNT_LIMIT:
     'New accounts can publish to Live 3 times in their first 24 hours. Try again later, or contact support if you need more.',
+  NO_REVIEW_NEEDED: 'This site does not need a review by the platform team.',
+  BRAND_REVIEW_CLOSED:
+    'The platform team reviewed this site and did not clear it, so it cannot go live with this name. Contact support.',
   NOT_FOUND: 'Not found.',
   FORBIDDEN: 'You do not have permission to do that in this workspace.',
   INVALID_INPUT: 'Check the highlighted fields.',

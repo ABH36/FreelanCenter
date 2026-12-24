@@ -69,7 +69,11 @@ The Owner approved the slice ("yes i approve S10b") and the live migration ("yes
 | `test:live`                                              | two runs: 6 passed, 1 skipped (unchanged)                                                                                                                                     |
 | Post-check (read-only)                                   | 18 migrations, none unfinished, latest S10b; the three functions exist                                                                                                        |
 
-## 9. Open items
+## 9. Production check (2026-12-24): failed, fixed in S10c
+
+Merged in PR #127 (`50c82db`), production deploy check passed, health 200. The Owner's production check passed the brand check itself (blocking on Live, a warning on Staging) but **failed** the review path: the Publish panel disables "Publish to Live" on a blocking check, so no system report was filed and a dismissal could not clear anything. Nothing went live. The fix ("Send for review") and three smaller findings are in `docs/reports/PHASE_3_S10C_BRAND_REVIEW.md`.
+
+## 10. Open items
 
 - Owner: optionally the Web Risk key (DG-45); the Turnstile keys after a domain (DG-33).
 - S10a's production check result is still to be recorded.
