@@ -1,6 +1,6 @@
 # Phase 3, DG-47: Publish checks belong to the destination they were made for
 
-**Status:** built on `fix/dg-47-publish-checks-destination`; tests in section 4; **approved by the Owner 2026-12-25** ("yes i approve", with the OK to push and open the PR). **Date:** 2026-12-25 · **Requirements:** FR-PUB-01/02 (preflight checks before publishing) · **Modules:** 05, 06 · **Gap:** DG-47 (found in the DG-46 production check; fix approved by the Owner 2026-12-25, "yes dono kr do okay").
+**Status:** built on `fix/dg-47-publish-checks-destination`; tests in section 4; **approved by the Owner 2026-12-25** ("yes i approve", with the OK to push and open the PR); merged as `7b38593` (PR #134); production check passed 2026-12-25 (section 8); **DG-47 closed 2026-12-25**. **Date:** 2026-12-25 · **Requirements:** FR-PUB-01/02 (preflight checks before publishing) · **Modules:** 05, 06 · **Gap:** DG-47 (found in the DG-46 production check; fix approved by the Owner 2026-12-25, "yes dono kr do okay").
 
 ## 1. What was wrong
 
