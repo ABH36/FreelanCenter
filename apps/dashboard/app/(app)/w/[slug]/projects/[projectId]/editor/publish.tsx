@@ -15,7 +15,7 @@
  *   - P3 S10c (FR-ABU-02): a bank, payment or government brand holds Live until the platform team reviews it. The
  *     disabled Live button cannot ask for that, so owners and admins get "Send for review" under the checks.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BrandReviewState, PreflightCheck } from '@platform/workspaces';
 import {
   type ClientPublishingStatus,
@@ -103,20 +103,34 @@ export function PublishPanel({
     ? approvals.find((a) => a.siteVersionId === status.staging?.id)
     : undefined;
 
+  /**
+   * DG-46: the checks are drawn from the latest request only (an answer for the other destination that arrives late
+   * is dropped), and a request that fails (connection, server error) says so with "Try again" instead of leaving
+   * "Checking…" on screen for good.
+   */
+  const latest = useRef(0);
+  const [checksFailed, setChecksFailed] = useState(false);
   const refresh = useCallback(
     async (forKind: Kind) => {
-      await prepare();
-      const [s, p] = await Promise.all([
-        publishingStatusAction(target),
-        preflightAction({ ...target, kind: forKind }),
-      ]);
-      if (s.ok) setStatus(s.value);
-      else setProblem(s.error);
-      // P3 S8a: whether the client approved what is on staging now.
-      const f = await reviewFeedbackAction(target);
-      if (f.ok) setApprovals(f.value.approvals);
-      if (p.ok) setChecks({ ok: p.value.ok, checks: p.value.checks, brandReview: p.value.brandReview });
-      else setProblem(p.error);
+      const call = ++latest.current;
+      setChecksFailed(false);
+      try {
+        await prepare();
+        // P3 S8a: the approvals say whether the client approved what is on staging now.
+        const [s, p, f] = await Promise.all([
+          publishingStatusAction(target),
+          preflightAction({ ...target, kind: forKind }),
+          reviewFeedbackAction(target),
+        ]);
+        if (call !== latest.current) return;
+        if (s.ok) setStatus(s.value);
+        else setProblem(s.error);
+        if (f.ok) setApprovals(f.value.approvals);
+        if (p.ok) setChecks({ ok: p.value.ok, checks: p.value.checks, brandReview: p.value.brandReview });
+        else setProblem(p.error);
+      } catch {
+        if (call === latest.current) setChecksFailed(true);
+      }
     },
     [target, prepare],
   );
@@ -136,7 +150,9 @@ export function PublishPanel({
     : needsApproval
       ? 'This workspace needs the client to approve this exact content before it goes live. Publish it to Staging, send a review link and wait for the approval. Any change after the approval needs a new one.'
       : !checks
-        ? 'Checking the site…'
+        ? checksFailed
+          ? 'The checks could not be loaded (see above).'
+          : 'Checking the site…'
         : !checks.ok && checks.checks.every((c) => c.level !== 'blocking' || c.rule === 'brand-name')
           ? 'Live publishing waits for the review by the platform team (see the check above).'
           : !checks.ok
@@ -318,7 +334,23 @@ export function PublishPanel({
         <h3 id="checks-title" className="text-sm font-semibold">
           Checks before publishing to {kind === 'live' ? 'Live' : 'Staging'}
         </h3>
-        {checks ? <CheckList checks={checks.checks} /> : <p className="text-sm text-slate-600">Checking…</p>}
+        {checksFailed ? (
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-red-800">
+            <span>The checks could not be loaded. Check your connection and try again.</span>
+            <button
+              type="button"
+              onClick={() => void refresh(kind)}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-900 hover:bg-slate-50"
+            >
+              Try again
+            </button>
+          </div>
+        ) : null}
+        {checks ? (
+          <CheckList checks={checks.checks} />
+        ) : checksFailed ? null : (
+          <p className="text-sm text-slate-600">Checking…</p>
+        )}
         {canAskReview ? (
           <button
             type="button"

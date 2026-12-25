@@ -108,11 +108,13 @@ export async function takeOverEditLockAction(input: Target) {
   );
 }
 
-export async function releaseEditLockAction(input: Target) {
+/** DG-46: `heldUntil` is the lock expiry this page last got; a lock renewed after it (a newer page) is kept. */
+export async function releaseEditLockAction(input: Target & { heldUntil?: Date }) {
   return run(async (userId) =>
     (await builderService()).releaseLock(userId, {
       workspaceId: input?.workspaceId,
       projectId: input?.projectId,
+      heldUntil: input?.heldUntil,
     }),
   );
 }

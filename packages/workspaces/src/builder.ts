@@ -187,6 +187,8 @@ function issuesToFields(issues: readonly ConfigIssue[]): Record<string, string> 
 
 const revisionSchema = z.number().int().min(1).max(2_147_483_646);
 const summarySchema = z.string().trim().max(500).optional();
+/** DG-46: the lock expiry the releasing page saw (server actions carry it as a Date both ways). */
+const heldUntilSchema = z.date().optional();
 
 export interface LockState {
   holderUserId: string;
@@ -776,8 +778,17 @@ export function createBuilderService(deps: BuilderServiceDeps) {
       );
     },
 
-    /** Leaving the editor. Only the caller's own lock is released. */
-    async releaseLock(actorUserId: string, input: { workspaceId: unknown; projectId: unknown }) {
+    /**
+     * Leaving the editor. Only the caller's own lock is released. DG-46: `heldUntil` is the `expiresAt` the leaving
+     * page got from its last acquire or renewal. A lock renewed after that (the next page load, another tab of the
+     * same person, React's second effect run in development) has a later `expiresAt` and is kept, so a release that
+     * reaches the server late cannot take the lock from the page that renewed it.
+     */
+    async releaseLock(
+      actorUserId: string,
+      input: { workspaceId: unknown; projectId: unknown; heldUntil?: unknown },
+    ) {
+      const heldUntil = parse(heldUntilSchema, input.heldUntil, 'heldUntil');
       return command(
         actorUserId,
         input.workspaceId,
@@ -785,7 +796,12 @@ export function createBuilderService(deps: BuilderServiceDeps) {
         async (tx, scope) => {
           const project = await findProject(tx, input.projectId);
           await tx.projectEditLock.deleteMany({
-            where: { projectId: project.id, holderUserId: scope.actorUserId },
+            where: {
+              projectId: project.id,
+              holderUserId: scope.actorUserId,
+              // The database keeps microseconds, the page milliseconds: anything inside that millisecond is the same renewal.
+              ...(heldUntil ? { expiresAt: { lt: new Date(heldUntil.getTime() + 1) } } : {}),
+            },
           });
           return { result: undefined, audit: null };
         },
