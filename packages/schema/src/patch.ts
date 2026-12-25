@@ -94,14 +94,31 @@ function locate(config: SiteConfig, sectionIdValue: string) {
   return null;
 }
 
+/**
+ * DG-48 (usability test 2026-12-25): an operation that carries a whole part of the config names its fields as the
+ * config does (`business.phone`, not `0.value.phone`), so the editor can show the message next to the field.
+ */
+export function patchFieldPath(rawPatch: unknown, path: readonly PropertyKey[]): string | null {
+  const [n, key, ...rest] = path;
+  const op =
+    Array.isArray(rawPatch) && typeof n === 'number'
+      ? (rawPatch[n] as { op?: unknown } | undefined)?.op
+      : undefined;
+  const part =
+    op === 'setBusiness' || op === 'updateBusiness' ? 'business' : op === 'updateTheme' ? 'theme' : null;
+  if (part && key === 'value') return [part, ...rest].map(String).join('.');
+  return null;
+}
+
 export function applyPatch(current: SiteConfig, rawPatch: unknown): PatchResult {
   const parsedPatch = patchSchema.safeParse(rawPatch);
   if (!parsedPatch.success) {
     return {
       ok: false,
-      issues: parsedPatch.error.issues
-        .slice(0, 25)
-        .map((i) => ({ path: i.path.join('.'), message: i.message })),
+      issues: parsedPatch.error.issues.slice(0, 25).map((i) => ({
+        path: patchFieldPath(rawPatch, i.path) ?? i.path.map(String).join('.'),
+        message: i.message,
+      })),
     };
   }
   const draft = structuredClone(current);

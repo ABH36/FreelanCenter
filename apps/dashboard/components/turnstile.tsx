@@ -96,7 +96,7 @@ export function Turnstile({
       <div ref={container} className="min-h-[65px]" data-testid="turnstile" />
       <p role="status" className="min-h-4 text-xs text-slate-600" data-testid="turnstile-status">
         {status === 'loading' ? 'Loading the security check…' : null}
-        {status === 'ready' ? 'Complete the security check above to continue.' : null}
+        {status === 'ready' ? 'Complete the security check below to continue.' : null}
         {status === 'error' ? (
           <>
             Couldn’t load the security check. Your details are kept.{' '}

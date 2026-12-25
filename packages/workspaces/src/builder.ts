@@ -18,6 +18,7 @@ import {
   type SiteConfig,
   applyPatch,
   parseSiteConfig,
+  patchFieldPath,
   patchSchema,
 } from '@platform/schema';
 import { z } from 'zod';
@@ -179,6 +180,30 @@ function canonical(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/** DG-48: the template's config with the project's name as the business name (a name the schema refuses is skipped). */
+function withBusinessName(config: unknown, name: string): unknown {
+  const named = parseSiteConfig({
+    ...(config as Record<string, unknown>),
+    business: { ...((config as { business?: object }).business ?? {}), name: name.trim() },
+  });
+  return named.ok ? named.config : config;
+}
+
+/**
+ * DG-48: the operations of a change, with a refused business or theme field named as in the config (`business.phone`),
+ * so the editor shows the message at the field. Other fields keep their `operations.<n>...` name.
+ */
+function parseOperations(raw: unknown) {
+  const result = patchSchema.safeParse(raw);
+  if (result.success) return result.data;
+  const fieldErrors: Record<string, string> = {};
+  for (const issue of result.error.issues) {
+    const key = patchFieldPath(raw, issue.path) ?? ['operations', ...issue.path].map(String).join('.');
+    fieldErrors[key] ??= issue.message;
+  }
+  throw new WorkspaceError('INVALID_INPUT', fieldErrors);
+}
+
 function issuesToFields(issues: readonly ConfigIssue[]): Record<string, string> {
   const fields: Record<string, string> = {};
   for (const issue of issues.slice(0, 10)) fields[issue.path || 'config'] ??= issue.message;
@@ -242,7 +267,7 @@ export function createBuilderService(deps: BuilderServiceDeps) {
     const id = requireId(projectId);
     const project = await tx.project.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, status: true, templateId: true },
+      select: { id: true, status: true, templateId: true, name: true },
     });
     if (!project) throw new WorkspaceError('NOT_FOUND');
     return project;
@@ -403,7 +428,9 @@ export function createBuilderService(deps: BuilderServiceDeps) {
             { version_id: string; version: number; config: unknown }[]
           >`SELECT version_id, version, config FROM app.catalog_template_for_draft(${templateId}::uuid)`;
           if (!template) throw new WorkspaceError('NOT_FOUND');
-          const parsed = parseSiteConfig(template.config);
+          // DG-48 (usability test 2026-12-25): the site starts with the project's name as the business name, not the
+          // template's sample business (the sample phone, WhatsApp and e-mail stay until replaced; preflight says so).
+          const parsed = parseSiteConfig(withBusinessName(template.config, project.name));
           if (!parsed.ok) throw new Error(`catalogue template ${templateId} does not parse as a SiteConfig`);
           await tx.siteDraft.create({
             data: {
@@ -463,7 +490,7 @@ export function createBuilderService(deps: BuilderServiceDeps) {
     ): Promise<{ revision: number }> {
       const changeId = requireId(input.changeId);
       const expected = parse(revisionSchema, input.expectedRevision, 'expectedRevision');
-      const operations = parse(patchSchema, input.operations, 'operations');
+      const operations = parseOperations(input.operations);
       return command(
         actorUserId,
         input.workspaceId,
@@ -610,7 +637,7 @@ export function createBuilderService(deps: BuilderServiceDeps) {
     ): Promise<{ changeSetId: string }> {
       const source = parse(z.enum(['ai', 'client']), input.source, 'source');
       const base = parse(revisionSchema, input.baseRevision, 'baseRevision');
-      const operations = parse(patchSchema, input.operations, 'operations');
+      const operations = parseOperations(input.operations);
       const summary = parse(summarySchema, input.summary ?? undefined, 'summary');
       return command(
         actorUserId,

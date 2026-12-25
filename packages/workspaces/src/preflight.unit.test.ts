@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_TEXTS } from '@platform/schema';
+import { SAMPLE_TEXTS, parseSiteConfig } from '@platform/schema';
 import { findBrandName } from './brands';
 import { runPreflight } from './preflight';
 
@@ -243,4 +244,87 @@ describe('findBrandName', () => {
     ])
       expect(findBrandName([name])).toBeNull();
   });
+});
+
+// DG-48 (usability test 2026-12-25): made-up testimonials and team members block Live, warn on Staging.
+describe('demo-people', () => {
+  const withPeople = (quote: string, name: string, visible = true) => {
+    const c = base();
+    (c.pages[0]!.sections as unknown[]).push(
+      {
+        id: 'quotes',
+        type: 'testimonials',
+        variant: 'cards',
+        visible,
+        props: { items: [{ quote, author: 'Asha' }] },
+      },
+      {
+        id: 'people',
+        type: 'team',
+        variant: 'cards',
+        visible,
+        props: { members: [{ name, role: 'Coach' }] },
+      },
+    );
+    return c;
+  };
+  const template = {
+    ...withPeople('Best gym in town, I lost 8 kg.', 'Vikram Rao'),
+    business: { name: 'Iron Demo', category: 'gym', phone: '+919800000000', email: 'demo@demo.test' },
+  };
+
+  it("the template's testimonials and team members block Live and warn on Staging", () => {
+    const draft = withPeople('Best gym in town, I lost 8 kg.', 'Vikram Rao');
+    const live = run(draft, 'live', template);
+    expect(live.ok).toBe(false);
+    expect(rules(live)).toEqual(['demo-people:blocking', 'demo-people:blocking']);
+    expect(live.checks[0]!.message).toBe(
+      "A sample testimonial is still on the site. They are made up: replace it with real customers' words (with their permission), or hide the section.",
+    );
+    expect(live.checks.map((c) => c.where)).toEqual(['Home > Testimonials', 'Home > Team']);
+    expect(rules(run(draft, 'staging', template))).toEqual(['demo-people:warning', 'demo-people:warning']);
+  });
+
+  it('the "Add section" samples count as made up too, reported once (not also as placeholder text)', () => {
+    const quote = SAMPLE_TEXTS.find((t) => t.length > 40)!;
+    const r = run(withPeople(quote, 'Real Person'), 'live');
+    expect(rules(r)).toEqual(['demo-people:blocking']);
+  });
+
+  it('real people, a changed quote (any case or spacing kept apart) and hidden sections pass', () => {
+    expect(run(withPeople('Great coaches and clean equipment.', 'Neha Jain'), 'live', template).ok).toBe(
+      true,
+    );
+    expect(run(withPeople('Best gym in town, I lost 8 kg.', 'Vikram Rao', false), 'live', template).ok).toBe(
+      true,
+    );
+    expect(
+      rules(run(withPeople('  BEST GYM IN TOWN, I LOST 8 KG. ', 'Neha Jain'), 'live', template)),
+    ).toEqual(['demo-people:blocking']);
+  });
+});
+
+// DG-48: the three built-in templates as seeded (the content the usability test published to Live).
+describe('demo-people on the built-in templates', () => {
+  const seed = JSON.parse(
+    readFileSync(new URL('../../templates/seed/builtin-templates.json', import.meta.url), 'utf8'),
+  ) as { templates: { slug: string; config: unknown }[] };
+
+  it.each(seed.templates.map((t) => [t.slug, t.config] as const))(
+    '%s: a fresh draft names every visible testimonials and team section on Live',
+    (_slug, config) => {
+      const parsed = parseSiteConfig(config);
+      if (!parsed.ok) throw new Error('seed template invalid');
+      const expected = parsed.config.pages.flatMap((p) =>
+        p.sections
+          .filter((s) => s.visible && (s.type === 'testimonials' || s.type === 'team'))
+          .map((s) => `${p.title} > ${s.type === 'team' ? 'Team' : 'Testimonials'}`),
+      );
+      const live = runPreflight({ config, kind: 'live', template: config });
+      expect(live.checks.filter((c) => c.rule === 'demo-people').map((c) => c.where)).toEqual(expected);
+      expect(live.checks.filter((c) => c.rule === 'demo-people').every((c) => c.level === 'blocking')).toBe(
+        true,
+      );
+    },
+  );
 });

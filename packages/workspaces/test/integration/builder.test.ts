@@ -130,7 +130,8 @@ describe('createDraftFromTemplate (FR-PRJ-01)', () => {
     });
     const view = await builder.getDraft(ws.members.viewer!.id, ws.id, projectId);
     expect(view).toMatchObject({ revision: 1, templateId, lock: null, canUndo: false, canRedo: false });
-    expect(view.config.business.name).toBe('Iron Pulse Fitness');
+    // DG-48: the business is named after the project, not the template's sample business.
+    expect(view.config.business.name).toBe('Draft from template');
     // Repeating is idempotent; another template while a draft exists is refused.
     expect(
       await builder.createDraftFromTemplate(editor, { workspaceId: ws.id, projectId, templateId }),
@@ -253,6 +254,28 @@ describe('the edit lock (FR-BLD-07; approved 2026-11-14)', () => {
 });
 
 describe('applyChange (FR-BLD-06)', () => {
+  it('DG-48: a refused business field is named as in the config, so the editor shows it at the field', async () => {
+    const { ws, editor, projectId, at } = await editing();
+    await builder.acquireLock(editor, at({}));
+    const business = (await builder.getDraft(editor, ws.id, projectId)).config.business;
+    try {
+      await builder.applyChange(
+        editor,
+        at({
+          changeId: uuidv7(),
+          expectedRevision: 1,
+          operations: [{ op: 'setBusiness', value: { ...business, phone: 'call me' } }],
+        }),
+      );
+      expect.unreachable();
+    } catch (e) {
+      expect((e as WorkspaceError).code).toBe('INVALID_INPUT');
+      expect((e as WorkspaceError).fieldErrors).toEqual({
+        'business.phone': 'Digits only, optional leading +',
+      });
+    }
+  });
+
   it('saves on the expected revision; a stale save is DRAFT_CONFLICT; a retry with the same id is idempotent', async () => {
     const { ws, editor, projectId, at } = await editing();
     const changeId = uuidv7();
@@ -357,7 +380,7 @@ describe('undo and redo (one stack per project, approved 2026-11-14)', () => {
     expect(await builder.undo(editor, at({ expectedRevision: 3 }))).toEqual({ revision: 4 });
     expect([await name(), await sections()]).toEqual(['A', ['s1', 's2']]);
     await builder.undo(editor, at({ expectedRevision: 4 }));
-    expect(await name()).toBe('Iron Pulse Fitness');
+    expect(await name()).toBe('Builder project');
     expect(await code(builder.undo(editor, at({ expectedRevision: 5 })))).toBe('NOTHING_TO_UNDO');
 
     await builder.redo(editor, at({ expectedRevision: 5 }));
@@ -415,9 +438,7 @@ describe('proposals (source ai/client; P4 and P5 use them)', () => {
     expect((await builder.getDraft(editor, ws.id, projectId)).config.business.name).toBe('Suggested');
     // An accepted proposal is undoable like any change.
     await builder.undo(editor, at({ expectedRevision: 2 }));
-    expect((await builder.getDraft(editor, ws.id, projectId)).config.business.name).toBe(
-      'Iron Pulse Fitness',
-    );
+    expect((await builder.getDraft(editor, ws.id, projectId)).config.business.name).toBe('Builder project');
 
     const second = await builder.proposeChange(
       editor,

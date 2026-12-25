@@ -723,10 +723,17 @@ test('A publishes to Staging, shares a review link, fixes the demo details, publ
   await expect(name).toBeEnabled({ timeout: 30_000 });
   await name.fill(liveName);
   // Optional fields are labelled "Phone(optional)" and so on.
-  await page.getByRole('textbox', { name: 'Phone(optional)', exact: true }).fill('+919812345678');
-  await page.getByRole('textbox', { name: 'Whatsapp(optional)', exact: true }).fill('+919812345679');
+  // DG-48 (usability test 2026-12-25): a refused number is named at its field; spaces and dashes are fine.
+  const phone = page.getByRole('textbox', { name: 'Phone(optional)', exact: true });
+  await phone.fill('call me');
+  await expect(phone).toHaveAttribute('aria-invalid', 'true', { timeout: 30_000 });
+  await expect(page.getByText('Digits only, optional leading +')).toBeVisible();
+  await phone.fill('+91 98123-45678');
+  await page.getByRole('textbox', { name: 'Whatsapp(optional)', exact: true }).fill('+91 98123 45679');
   await page.getByRole('textbox', { name: 'Email(optional)', exact: true }).fill(`owner-${run}@example.test`);
   await expect(status).toHaveText('All changes saved', { timeout: 30_000 });
+  await expect(phone).toHaveValue('+919812345678');
+  await expect(phone).not.toHaveAttribute('aria-invalid', 'true');
 
   // P3 S9d (DG-40): the page search texts still name the template's sample business, which blocks Live.
   await nav.getByRole('button', { name: 'Publish', exact: true }).click();
@@ -743,6 +750,21 @@ test('A publishes to Staging, shares a review link, fixes the demo details, publ
   await expect(status).toHaveText('All changes saved', { timeout: 30_000 });
   await expect(page.getByTestId('demo-seo')).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Search title' })).toHaveValue(new RegExp(liveName));
+
+  // DG-48 (usability test 2026-12-25): the template's made-up testimonials and team members block Live; hiding the
+  // sections (or writing real ones) lets it through.
+  await nav.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.getByText('Live (public website)').click();
+  await expect(checks.getByText(/sample testimonials are still on the site/)).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(checks.getByText(/sample team members are still on the site/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Publish to Live' })).toBeDisabled();
+  for (const part of [/^Testimonials/, /^Team/]) {
+    await nav.getByRole('button', { name: part }).first().click();
+    await page.getByRole('button', { name: 'Hide section', exact: true }).click();
+    await expect(status).toHaveText('All changes saved', { timeout: 30_000 });
+  }
 
   await nav.getByRole('button', { name: 'Publish', exact: true }).click();
   await page.getByText('Live (public website)').click();
