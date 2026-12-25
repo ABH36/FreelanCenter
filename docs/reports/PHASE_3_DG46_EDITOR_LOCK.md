@@ -1,6 +1,6 @@
 # Phase 3, DG-46: editor lock on reload and the Publish panel stuck on "Checking…"
 
-**Status:** built on `fix/dg-46-editor-reload-lock`; tests in section 5; **approved by the Owner 2026-12-25** ("yes i approve", with the OK to push and open the PR). **Date:** 2026-12-25 · **Requirements:** FR-BLD-07 (one editor per project, the edit lock), FR-PUB-01/02 (preflight checks before publishing) · **Modules:** 05, 06 · **Gap:** DG-46 (due before Phase 3 acceptance) · **Plan:** step 1 of the Phase 3 acceptance plan, approved by the Owner 2026-12-24 ("yes").
+**Status:** built on `fix/dg-46-editor-reload-lock`; tests in section 5; **approved by the Owner 2026-12-25**; merged as `7044055` (PR #132); production check passed 2026-12-25 (section 9); **DG-46 closed 2026-12-25** ("yes i approve", with the OK to push and open the PR). **Date:** 2026-12-25 · **Requirements:** FR-BLD-07 (one editor per project, the edit lock), FR-PUB-01/02 (preflight checks before publishing) · **Modules:** 05, 06 · **Gap:** DG-46 (due before Phase 3 acceptance) · **Plan:** step 1 of the Phase 3 acceptance plan, approved by the Owner 2026-12-24 ("yes").
 
 ## 1. What was wrong
 
@@ -49,7 +49,26 @@ None.
 
 None: no schema change.
 
-## 9. Open items
+## 9. Merge and production check (2026-12-25): passed
 
-- Production check after the merge: open the editor, reload it, make an edit (it saves), open Publish (the checks load).
-- DG-46 closes only with the Owner's written OK after that check.
+PR #132 was merged as `7044055` with the Owner's OK ("haa merge kr do okay"); all CI checks were green. The `production-deploy-check` workflow passed on `7044055`, the Vercel statuses of both projects are "success", and both health endpoints answer `"status":"ok"` with `"deploymentSurface":"production"`.
+
+The Owner ran the production check with the Chrome extension on an existing Draft project and signed in himself. All 9 steps passed:
+
+| Step | Check                                                                                         | Result |
+| ---- | --------------------------------------------------------------------------------------------- | ------ |
+| 1    | Open the project's editor                                                                     | PASS   |
+| 2    | Editor ready, fields editable, no "is editing" notice                                         | PASS   |
+| 3    | Reload: still editable, no notice                                                             | PASS   |
+| 4    | Edit the tagline: "All changes saved"                                                         | PASS   |
+| 5    | Reload: the edit is kept, still editable                                                      | PASS   |
+| 6    | Publish: the Staging checks replace "Checking…" in about 1.5 s                                | PASS   |
+| 7    | Switch to Live: checks shown in about 0.2 s (no publish button clicked)                       | PASS   |
+| 8    | Undo the edit: "All changes saved"                                                            | PASS   |
+| 9    | A second tab of the same editor opened and closed; the first tab still saves twice, no notice | PASS   |
+
+No app error was shown; the console had only the known "[EXCEPTION] Object" entries. The tagline is back to its original text and nothing was published.
+
+**Finding (DG-47).** In step 7 the Live list showed the demo-contact check as "Check:" (warning), and "Publish to Live" was enabled, while the rule blocks Live (`preflight.ts`: `blocking` for Live, `warning` for Staging; the file was not changed here, and the E2E checks the Live block). The most likely cause is older than this fix: the panel shows the heading for the newly chosen destination at once but keeps the previous destination's list until the new answer arrives, so at 0.2 s the Staging list was on screen. There is no safety gap, because `publish` runs the checks again on the server and refuses Live with `PREFLIGHT_BLOCKED`. It is misleading, so it is recorded as DG-47 and fixed in its own slice.
+
+**DG-46 closed 2026-12-25** with the Owner's written OK ("yes dono kr do okay").
