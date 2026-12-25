@@ -1,6 +1,6 @@
 # Phase 3, DG-46: editor lock on reload and the Publish panel stuck on "Checking…"
 
-**Status:** built on `fix/dg-46-editor-reload-lock`; tests in section 5; **awaiting the Owner's approval**. **Date:** 2026-12-25 · **Requirements:** FR-BLD-07 (one editor per project, the edit lock), FR-PUB-01/02 (preflight checks before publishing) · **Modules:** 05, 06 · **Gap:** DG-46 (due before Phase 3 acceptance) · **Plan:** step 1 of the Phase 3 acceptance plan, approved by the Owner 2026-12-24 ("yes").
+**Status:** built on `fix/dg-46-editor-reload-lock`; tests in section 5; **approved by the Owner 2026-12-25** ("yes i approve", with the OK to push and open the PR). **Date:** 2026-12-25 · **Requirements:** FR-BLD-07 (one editor per project, the edit lock), FR-PUB-01/02 (preflight checks before publishing) · **Modules:** 05, 06 · **Gap:** DG-46 (due before Phase 3 acceptance) · **Plan:** step 1 of the Phase 3 acceptance plan, approved by the Owner 2026-12-24 ("yes").
 
 ## 1. What was wrong
 
