@@ -33,7 +33,23 @@ Branch `fix/dg-47-publish-checks-destination` on `7044055`. `pnpm sync-plan:chec
 
 None.
 
-## 7. Open items
+## 7. Merge and production deploy (2026-12-25)
 
-- Production check after the merge: in Publish, switch between Staging and Live several times. Each time, the list under the heading matches the destination, and on Live the demo details show as "Must fix" with "Publish to Live" disabled.
-- DG-47 closes with the Owner's written OK after that check.
+PR #134 was merged as `7b38593` with the Owner's OK ("haa merge kr do"); all CI checks were green. The `production-deploy-check` workflow passed on `7b38593`, the Vercel statuses of both projects are "success", and both health endpoints answer `"status":"ok"` with `"deploymentSurface":"production"`.
+
+## 8. Production check (2026-12-25): passed
+
+The Owner ran the check with the Chrome extension on an existing Draft project that still has the template's sample details. No publish button was clicked and no content was changed. The extension also ran a page monitor that recorded the heading, the list and the publish button on every DOM change. It found no moment with the Staging list under the Live heading, and no moment with "Publish to Live" enabled (0 wrong states).
+
+| Step | Check                                                                                                                                        | Result |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 1    | Editor ready                                                                                                                                 | PASS   |
+| 2    | Staging: the demo-details check is "Check:" (about 1.4 s); "Publish to Staging" enabled                                                      | PASS   |
+| 3    | Live: "Checking the site…" at once, button disabled; "Must fix:" after about 0.5 s and still there after 3 s                                 | PASS   |
+| 4    | Back to Staging: "Check:" again after about 0.3 s                                                                                            | PASS   |
+| 5    | Five quick switches ending on Live: "Must fix:", "Publish to Live" disabled, text "Fix the item marked "Must fix" above to publish to Live." | PASS   |
+| 6    | Final Live list: "Must fix: Business details …" and "Check: Home > Contact …"                                                                | Noted  |
+
+No app error was shown; the console had only the two known "[EXCEPTION] Object" entries from page load.
+
+**DG-47 closed 2026-12-25** with the Owner's written OK ("yes").
