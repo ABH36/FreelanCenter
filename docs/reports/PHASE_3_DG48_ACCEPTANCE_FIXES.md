@@ -1,6 +1,6 @@
 # Phase 3, DG-48: fixes from the acceptance usability test
 
-**Status:** built on `fix/dg-48-acceptance-fixes`; tests in section 5; **approved by the Owner 2026-12-25** ("yes i approve", with the OK to push and open the PR). **Date:** 2026-12-25 · **Requirements:** FR-PUB-04 (preflight), FR-BLD (business details editing), FR-PRJ-01 (draft from a template), FR-PUB-03 (client approval wording), SEC-09 (sign-up page) · **Modules:** 05, 06, 02 · **Gap:** DG-48 · **Plan:** approved by the Owner 2026-12-25 ("yes i approve DG-48 slice bna do okay").
+**Status:** built on `fix/dg-48-acceptance-fixes`; tests in section 5; **approved by the Owner 2026-12-25** ("yes i approve", with the OK to push and open the PR); merged as `991bee0` (PR #136); production recheck passed 2026-12-25 (section 9); **DG-48 closed 2026-12-25**. **Date:** 2026-12-25 · **Requirements:** FR-PUB-04 (preflight), FR-BLD (business details editing), FR-PRJ-01 (draft from a template), FR-PUB-03 (client approval wording), SEC-09 (sign-up page) · **Modules:** 05, 06, 02 · **Gap:** DG-48 · **Plan:** approved by the Owner 2026-12-25 ("yes i approve DG-48 slice bna do okay").
 
 ## 1. What the usability test found (2026-12-25)
 
@@ -59,3 +59,23 @@ Branch `fix/dg-48-acceptance-fixes` on `6fd4105`. `pnpm sync-plan:check`, `pnpm 
 ## 8. Cost
 
 None.
+
+## 9. Merge and production recheck (2026-12-25): passed
+
+PR #136 was merged as `991bee0` with the Owner's OK ("yes"); all CI checks were green. The `production-deploy-check` workflow passed on `991bee0`, and both health endpoints answer `"status":"ok"` with `"deploymentSurface":"production"`.
+
+The Owner ran the recheck with the Chrome extension. No publish button was clicked.
+
+| Step | Check                                                                                                                                                                                         | Result                                                                                                                                                                                                                                                           |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Open the test project's Business details                                                                                                                                                      | PASS                                                                                                                                                                                                                                                             |
+| 2    | Phone "call me": the field shows "Digits only, optional leading +" (and the banner)                                                                                                           | PASS                                                                                                                                                                                                                                                             |
+| 3    | "+91 98765 43210" becomes "+919876543210"; "All changes saved"                                                                                                                                | PASS                                                                                                                                                                                                                                                             |
+| 4    | Live: "Must fix: Home > Team. 3 sample team members are still on the site. …" and "Must fix: Home > Testimonials. 3 sample testimonials are still on the site. …"; "Publish to Live" disabled | PASS                                                                                                                                                                                                                                                             |
+| 5    | A new project "Recheck Salon" with Gym Bold: Name is "Recheck Salon"                                                                                                                          | PASS                                                                                                                                                                                                                                                             |
+| 6    | Sign-up text under the security check                                                                                                                                                         | Checked from the deployed code: the extension cannot open a private window, and a signed-in visit redirects. The production `/sign-up` page (HTTP 200) and its 10 JavaScript files contain "Complete the security check below to continue." and no "above" text. |
+| 7    | Live content line                                                                                                                                                                             | "Version 2 on Live has the content the client approved"                                                                                                                                                                                                          |
+
+Also seen in step 5: the template's category ("Gym") replaced the project's "Salon", and the template's sample phone came with it. The sample phone is intended (`demo-contact` asks for it before Live). The category follows from the missing salon template and is added to DG-49.
+
+**DG-48 closed 2026-12-25** with the Owner's written OK ("yes kr do okay").
