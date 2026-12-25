@@ -224,6 +224,32 @@ describe('the edit lock (FR-BLD-07; approved 2026-11-14)', () => {
     await builder.releaseLock(editor, at({}));
     expect((await builder.acquireLock(ws.members.admin!.id, at({}))).held).toBe(true);
   });
+
+  it('DG-46: a late release from an older page keeps the lock a newer page renewed; its own renewal is released', async () => {
+    const { ws, editor, projectId, at } = await editing();
+    const first = await builder.acquireLock(editor, at({}));
+    const older = first.lock!.expiresAt;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // The next page load renews the lock, then the older page's release arrives.
+    const second = await builder.acquireLock(editor, at({}));
+    expect(second.lock!.expiresAt.getTime()).toBeGreaterThan(older.getTime());
+    await builder.releaseLock(editor, at({ heldUntil: older }));
+    expect((await builder.getDraft(editor, ws.id, projectId)).lock).toMatchObject({
+      holderUserId: editor,
+      mine: true,
+    });
+    // The page that renewed it gives it back with its own expiry.
+    await builder.releaseLock(editor, at({ heldUntil: second.lock!.expiresAt }));
+    expect((await builder.getDraft(editor, ws.id, projectId)).lock).toBeNull();
+  });
+
+  it('DG-46: heldUntil must be a date; it never releases the lock of another member', async () => {
+    const { ws, editor, projectId, at } = await editing();
+    expect(await code(builder.releaseLock(editor, at({ heldUntil: 'tomorrow' })))).toBe('INVALID_INPUT');
+    const held = await builder.acquireLock(editor, at({}));
+    await builder.releaseLock(ws.members.admin!.id, at({ heldUntil: held.lock!.expiresAt }));
+    expect((await builder.getDraft(editor, ws.id, projectId)).lock).toMatchObject({ holderUserId: editor });
+  });
 });
 
 describe('applyChange (FR-BLD-06)', () => {

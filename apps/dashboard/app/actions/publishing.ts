@@ -130,9 +130,11 @@ export async function restoreVersionAction(
     const target = { workspaceId: input?.workspaceId, projectId: input?.projectId };
     const before = await builder.getDraft(userId, target.workspaceId, target.projectId);
     const hadLock = before.lock?.mine === true;
+    let heldUntil: Date | undefined;
     if (!hadLock) {
       const lock = await builder.acquireLock(userId, target);
       if (!lock.held) throw new WorkspaceError('LOCK_REQUIRED');
+      heldUntil = lock.lock?.expiresAt;
     }
     try {
       return await builder.restoreVersion(userId, {
@@ -142,7 +144,8 @@ export async function restoreVersionAction(
         changeId: input?.changeId,
       });
     } finally {
-      if (!hadLock) await builder.releaseLock(userId, target).catch(() => undefined);
+      // DG-46: only the lock taken here; if an editor page renewed it meanwhile, it stays with that page.
+      if (!hadLock) await builder.releaseLock(userId, { ...target, heldUntil }).catch(() => undefined);
     }
   });
 }

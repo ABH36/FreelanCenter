@@ -420,23 +420,33 @@ export function Editor({
   );
 
   // The edit lock: take it on open, renew it every 30 s, give it back on leave (it also expires by itself).
+  // DG-46: the release waits for this effect's last renewal and names its expiry, so it can only remove the lock
+  // this page renewed. A newer page load (or React's second effect run in development) renews it later and keeps it.
   useEffect(() => {
     if (!canEdit) return;
     let active = true;
+    let heldUntil: Date | undefined;
+    let last: Promise<void> = Promise.resolve();
     const beat = async () => {
       try {
         const result = await guardAction(() => editLockAction(target), markStale);
+        if (result.ok && result.value.lock?.mine) heldUntil = result.value.lock.expiresAt;
         if (active && result.ok) setLock(result.value.lock);
       } catch {
         // A missed renewal is retried on the next beat; a stale build has already been announced.
       }
     };
-    void beat();
-    const interval = setInterval(() => void beat(), HEARTBEAT_MS);
+    last = beat();
+    const interval = setInterval(() => {
+      last = beat();
+    }, HEARTBEAT_MS);
     return () => {
       active = false;
       clearInterval(interval);
-      void releaseEditLockAction(target).catch(() => undefined);
+      void last.then(() => {
+        // Nothing renewed by this page (the lock was someone else's, or the request failed): nothing to give back.
+        if (heldUntil) return releaseEditLockAction({ ...target, heldUntil }).catch(() => undefined);
+      });
     };
   }, [canEdit, target, markStale]);
 

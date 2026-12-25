@@ -1192,6 +1192,49 @@ test('a bank name holds Live until the platform team reviews it; "Send for revie
     await app.end();
   }
 
+  // DG-46: a reload keeps the edit lock; it is never given back and taken again. The development server runs the
+  // lock effect twice on every page load (React Strict Mode: take, give back, take); the give-back names the expiry
+  // it saw and must not remove the renewal after it. A lock removed and taken again would get a new acquired_at.
+  const lockPool = appPool();
+  const lockRow = async () => {
+    const held = await asTenant(lockPool, a.workspaceId, a.userId, (c) =>
+      c.query<{ holder: string; acquired: string }>(
+        `SELECT holder_user_id AS holder, acquired_at::text AS acquired FROM app.project_edit_locks
+          WHERE project_id = $1 AND expires_at > now()`,
+        [projectId],
+      ),
+    );
+    return held.rows;
+  };
+  try {
+    const held = await lockRow();
+    expect(held.map((r) => r.holder)).toEqual([a.userId]);
+    await page.reload();
+    await nav.getByRole('button', { name: 'Business details' }).click();
+    await expect(name).toBeEnabled({ timeout: 30_000 });
+    await expect(name).toHaveValue(`HDFC Netbanking Help ${run}`);
+    await expect(page.getByText(/is editing this site/)).toHaveCount(0);
+    // Both effect runs of the new page have renewed the lock and given back the first renewal by now.
+    await page.waitForTimeout(5_000);
+    expect(await lockRow()).toEqual(held);
+  } finally {
+    await lockPool.end();
+  }
+
+  // DG-46: checks that cannot be loaded say so (no "Checking…" for good) and load again with "Try again".
+  await page.context().setOffline(true);
+  await nav.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(
+    page.getByText('The checks could not be loaded. Check your connection and try again.'),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Publish to Staging' })).toBeDisabled();
+  await page.context().setOffline(false);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('list', { name: 'Checks' })).toBeVisible({ timeout: 30_000 });
+  await expect(
+    page.getByText('The checks could not be loaded. Check your connection and try again.'),
+  ).toHaveCount(0);
+
   await nav.getByRole('button', { name: 'Publish', exact: true }).click();
   await page.getByText('Live (public website)').click();
   const checks = page.getByRole('list', { name: 'Checks' });
