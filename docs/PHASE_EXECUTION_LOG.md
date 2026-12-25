@@ -149,3 +149,4 @@ This log records Phase 0 in detail. From Phase 1 on, each slice has its own repo
 
 - **Phase 1** (auth, workspaces, projects, host routing, admin, audit): `docs/reports/PHASE_1_REPORT.md`; closed with DG-24.
 - **Phase 2** (template engine and renderer, templates, preview links): `docs/reports/PHASE_2_REPORT.md`, with the Owner's acceptance test in `docs/reports/PHASE_2_ACCEPTANCE_TEST.md`; approved with conditions on 2026-11-13.
+- **Phase 3** (builder, versioning, staging and publish, client review, abuse baseline): `docs/reports/PHASE_3_REPORT.md`, with the slice reports `docs/reports/PHASE_3_S*.md` and the acceptance fixes `PHASE_3_DG46_*`, `PHASE_3_DG47_*`, `PHASE_3_DG48_*` (the production usability test is in the DG-48 report); approved with conditions on 2026-12-25.
