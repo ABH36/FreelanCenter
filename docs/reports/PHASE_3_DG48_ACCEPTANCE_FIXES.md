@@ -1,6 +1,6 @@
 # Phase 3, DG-48: fixes from the acceptance usability test
 
-**Status:** built on `fix/dg-48-acceptance-fixes`; tests in section 5; **awaiting the Owner's approval**. **Date:** 2026-12-25 · **Requirements:** FR-PUB-04 (preflight), FR-BLD (business details editing), FR-PRJ-01 (draft from a template), FR-PUB-03 (client approval wording), SEC-09 (sign-up page) · **Modules:** 05, 06, 02 · **Gap:** DG-48 · **Plan:** approved by the Owner 2026-12-25 ("yes i approve DG-48 slice bna do okay").
+**Status:** built on `fix/dg-48-acceptance-fixes`; tests in section 5; **approved by the Owner 2026-12-25** ("yes i approve", with the OK to push and open the PR). **Date:** 2026-12-25 · **Requirements:** FR-PUB-04 (preflight), FR-BLD (business details editing), FR-PRJ-01 (draft from a template), FR-PUB-03 (client approval wording), SEC-09 (sign-up page) · **Modules:** 05, 06, 02 · **Gap:** DG-48 · **Plan:** approved by the Owner 2026-12-25 ("yes i approve DG-48 slice bna do okay").
 
 ## 1. What the usability test found (2026-12-25)
 
