@@ -282,7 +282,8 @@ export function PublishPanel({
             <dt className="font-medium">Live content</dt>
             <dd className="text-slate-700" data-testid="publish-live-approval">
               {status.approval.liveApproved
-                ? `Approved by the client (version ${status.live.number ?? '?'})`
+                ? // DG-48: the approval is of the content, so a later version with the same content is covered.
+                  `Version ${status.live.number ?? '?'} on Live has the content the client approved`
                 : `Version ${status.live.number ?? '?'} went live without the client’s approval`}
             </dd>
           </div>

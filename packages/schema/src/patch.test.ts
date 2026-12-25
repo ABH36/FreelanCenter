@@ -151,4 +151,19 @@ describe('page operations (P3 S4, FR-BLD-03)', () => {
     const { name: _name, ...nameless } = rest;
     expect(applyPatch(merged.config, [{ op: 'setBusiness', value: nameless }]).ok).toBe(false);
   });
+
+  it('DG-48: a refused business or theme field is named as in the config, for the editor form', () => {
+    const cfg = base();
+    const bad = applyPatch(cfg, [
+      { op: 'setBusiness', value: { ...cfg.business, whatsapp: '+91 98765 43211' } },
+    ]);
+    expect(bad.ok).toBe(false);
+    expect(!bad.ok && bad.issues.map((i) => [i.path, i.message])).toEqual([
+      ['business.whatsapp', 'Digits only, optional leading +'],
+    ]);
+    const merged = applyPatch(cfg, [{ op: 'updateBusiness', value: { phone: 'call me' } }]);
+    expect(!merged.ok && merged.issues.map((i) => i.path)).toEqual(['business.phone']);
+    const theme = applyPatch(cfg, [{ op: 'updateTheme', value: { colors: { primary: 'red' } } }]);
+    expect(!theme.ok && theme.issues[0]!.path).toBe('theme.colors.primary');
+  });
 });

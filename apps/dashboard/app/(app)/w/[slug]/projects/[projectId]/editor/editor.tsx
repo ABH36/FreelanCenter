@@ -128,6 +128,17 @@ function findSection(config: Config, sectionId: string): { section: Section; pag
 }
 
 /** Server field errors (`pages.0.sections.2.props.items.1.title`, `business.phone`) relative to the open form. */
+/** DG-48: phone and WhatsApp numbers as typed ("+91 98765-43210") to the stored form ("+919876543210"). */
+function withPlainNumbers(value: unknown): unknown {
+  if (!value || typeof value !== 'object') return value;
+  const out = { ...(value as Record<string, unknown>) };
+  for (const key of ['phone', 'whatsapp']) {
+    const v = out[key];
+    if (typeof v === 'string') out[key] = v.replace(/[\s\-().]/g, '');
+  }
+  return out;
+}
+
 function relativeErrors(
   fields: Record<string, string> | undefined,
   selection: Selection,
@@ -263,8 +274,13 @@ export function Editor({
   }, [config, selection]);
 
   const save = useCallback(async () => {
-    const change = pending.current;
-    if (!change || change.selection.kind === 'page') return;
+    const waiting = pending.current;
+    if (!waiting || waiting.selection.kind === 'page') return;
+    // DG-48: "+91 98765 43210" is saved as "+919876543210" (spaces, dashes, dots and brackets are only for reading).
+    const change =
+      waiting.selection.kind === 'business'
+        ? { ...waiting, value: withPlainNumbers(waiting.value) }
+        : waiting;
     pending.current = null;
     const formTarget = change.selection;
     const operations =

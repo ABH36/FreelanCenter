@@ -147,7 +147,8 @@ describe('preflight (FR-PUB-04)', () => {
     const viewer = ws.members.viewer!.id;
     const draft = await builder.getDraft(viewer, ws.id, projectId);
     expect(draft.demoBusinessName).toBeTruthy();
-    expect(draft.config.business.name).toBe(draft.demoBusinessName);
+    // DG-48: the business is named after the project; the template's name stays in the page search texts.
+    expect(draft.config.business.name).not.toBe(draft.demoBusinessName);
     // A new name and phone, but the page search texts still name the template's business.
     const name = unique('Verma Fitness');
     await builder.applyChange(editor, {
@@ -244,9 +245,7 @@ describe('publish (FR-PUB-01/02)', () => {
       expect.unreachable();
     } catch (e) {
       expect((e as WorkspaceError).code).toBe('PREFLIGHT_BLOCKED');
-      expect(Object.values((e as WorkspaceError).fieldErrors).join(' ')).toMatch(
-        /sample business name and phone number/,
-      );
+      expect(Object.values((e as WorkspaceError).fieldErrors).join(' ')).toMatch(/sample phone number/);
     }
     expect(
       await code(

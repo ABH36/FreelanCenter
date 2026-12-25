@@ -7,6 +7,8 @@
  *   schema              the draft is not a valid SiteConfig                                   blocking (both)
  *   demo-contact        the template's demo business name, phone, WhatsApp or e-mail is still   blocking for Live,
  *                       on the site (visitors would call a stranger)                             warning for Staging
+ *   demo-people         testimonials or team members from the template or "Add section" are   blocking for Live,
+ *                       still on the site (made-up customers and staff shown as real; DG-48)   warning for Staging
  *   broken-link         a button or text link points to a page or section that does not exist,  blocking for Live,
  *                       or a call/WhatsApp/e-mail button has no number or address to use          warning for Staging
  *   form-destination    a contact form is shown but messages are not delivered until lead        warning (decision 2;
@@ -30,6 +32,7 @@ export type PreflightRule =
   | 'schema'
   | 'demo-contact'
   | 'demo-seo'
+  | 'demo-people'
   | 'brand-name'
   | 'broken-link'
   | 'form-destination'
@@ -182,6 +185,45 @@ export function runPreflight(input: {
     }
   }
 
+  // ---- DG-48 (usability test 2026-12-25): made-up testimonials and team members. The template's and the "Add
+  // section" samples are invented people; shown on a live site they read as real customers and staff.
+  const samplePeople = new Set<string>();
+  for (const text of SAMPLE_TEXTS) samplePeople.add(lower(text));
+  if (demo?.ok) {
+    for (const page of demo.config.pages)
+      for (const section of page.sections) {
+        if (section.type === 'testimonials')
+          for (const t of section.props.items) samplePeople.add(lower(t.quote));
+        if (section.type === 'team') for (const m of section.props.members) samplePeople.add(lower(m.name));
+      }
+  }
+  for (const page of config.pages) {
+    for (const section of page.sections) {
+      if (!section.visible) continue;
+      const where = `${page.title} > ${label(section.type)}`;
+      if (section.type === 'testimonials') {
+        const left = section.props.items.filter((t) => samplePeople.has(lower(t.quote))).length;
+        if (left)
+          add({
+            rule: 'demo-people',
+            level: strict,
+            message: `${left === 1 ? 'A sample testimonial is' : `${left} sample testimonials are`} still on the site. They are made up: replace ${left === 1 ? 'it' : 'them'} with real customers' words (with their permission), or hide the section.`,
+            where,
+          });
+      }
+      if (section.type === 'team') {
+        const left = section.props.members.filter((m) => samplePeople.has(lower(m.name))).length;
+        if (left)
+          add({
+            rule: 'demo-people',
+            level: strict,
+            message: `${left === 1 ? 'A sample team member is' : `${left} sample team members are`} still on the site. They are made up: replace ${left === 1 ? 'it' : 'them'} with the real team, or hide the section.`,
+            where,
+          });
+      }
+    }
+  }
+
   // ---- links and buttons
   const sectionsByPath = new Map(
     config.pages.map((p) => [p.path, new Set(p.sections.filter((s) => s.visible).map((s) => s.id))]),
@@ -294,7 +336,10 @@ export function runPreflight(input: {
       checkAlt(section.props, where);
       const seen = new Set<string>();
       for (const { text, key } of strings(section.props)) {
-        if (SAMPLES.has(text) && !seen.has(text)) {
+        // DG-48: a sample quote or team name is reported once, by demo-people.
+        const person =
+          (section.type === 'testimonials' && key === 'quote') || (section.type === 'team' && key === 'name');
+        if (!person && SAMPLES.has(text) && !seen.has(text)) {
           seen.add(text);
           placeholders.push({
             rule: 'placeholder-text',
