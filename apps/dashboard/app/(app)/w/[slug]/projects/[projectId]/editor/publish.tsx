@@ -88,11 +88,18 @@ export function PublishPanel({
 }: PublishPanelProps) {
   const [status, setStatus] = useState<ClientPublishingStatus | null>(null);
   const [kind, setKind] = useState<Kind>('staging');
-  const [checks, setChecks] = useState<{
+  const [loaded, setChecks] = useState<{
+    kind: Kind;
     ok: boolean;
     checks: PreflightCheck[];
     brandReview: BrandReviewState;
   } | null>(null);
+  /**
+   * DG-47 (production check 2026-12-25): the checks belong to the destination they were made for. Right after a
+   * switch the other destination's list is not shown under the new heading; "Checking…" shows and publishing stays
+   * disabled until the chosen destination's checks arrive.
+   */
+  const checks = loaded?.kind === kind ? loaded : null;
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -126,7 +133,13 @@ export function PublishPanel({
         if (s.ok) setStatus(s.value);
         else setProblem(s.error);
         if (f.ok) setApprovals(f.value.approvals);
-        if (p.ok) setChecks({ ok: p.value.ok, checks: p.value.checks, brandReview: p.value.brandReview });
+        if (p.ok)
+          setChecks({
+            kind: forKind,
+            ok: p.value.ok,
+            checks: p.value.checks,
+            brandReview: p.value.brandReview,
+          });
         else setProblem(p.error);
       } catch {
         if (call === latest.current) setChecksFailed(true);
