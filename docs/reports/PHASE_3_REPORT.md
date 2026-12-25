@@ -1,6 +1,6 @@
 # Phase 3 report: Builder, Versioning, Staging and Publish (final audit report)
 
-**Status:** all Phase 3 slices are merged and checked in production; **awaiting the Owner's acceptance decision** (section 8). Nothing in this report is marked "verified" without code, automated evidence and a production check. **Date:** 2026-12-25 · **Source of truth:** `SRS.md` §12, Phase 3 (scope BLD, PUB, ABU baseline, asset library) · **Acceptance plan:** approved by the Owner 2026-12-24 (steps 1 to 5) · **Main at writing:** `6773ec6`.
+**Status:** all Phase 3 slices are merged and checked in production; **Phase 3 approved with conditions by the Owner on 2026-12-25** (section 9). Nothing in this report is marked "verified" without code, automated evidence and a production check. **Date:** 2026-12-25 · **Source of truth:** `SRS.md` §12, Phase 3 (scope BLD, PUB, ABU baseline, asset library) · **Acceptance plan:** approved by the Owner 2026-12-24 (steps 1 to 5) · **Main at writing:** `6773ec6`.
 
 ## 1. What Phase 3 delivers
 
@@ -129,6 +129,8 @@ The Owner ran the scenario in production on 2026-12-25 (usability test; Chrome e
 
 Test data left in production: workspace "Usability Test" with the projects "Usability Test Studio" (Live version 2, review link active until 2027-01-08) and "Recheck Salon". They can be archived and the link turned off whenever the Owner wishes.
 
-## 9. Owner decision
+## 9. Owner decision (2026-12-25)
 
-_To be filled in with the Owner's written decision._
+**Phase 3 approved with conditions** by the Owner on 2026-12-25 ("yes i approve pr khol do okay"), on this report as written. The conditions are those in section 8. Each stays open in the gap register until it is closed there with the Owner's written OK.
+
+Step 5 of the acceptance plan (the final full suite) ran on the code of `main` `991bee0` (the DG-48 branch; after it only documents changed): the results are in section 5, and CI runs again on this report's PR.
