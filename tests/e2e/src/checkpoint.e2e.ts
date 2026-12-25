@@ -696,7 +696,19 @@ test('A publishes to Staging, shares a review link, fixes the demo details, publ
   expect(await review.text()).toContain('This is not the live website.');
 
   // Live: the same demo details block it.
+  // DG-47 (production check 2026-12-25): while the Live checks are on their way (held back here for 3 s), the
+  // Staging list is not shown under the Live heading and "Publish to Live" stays disabled.
+  const slowActions = async (route: Route) => {
+    if (route.request().headers()['next-action']) await new Promise((resolve) => setTimeout(resolve, 3_000));
+    await route.fallback();
+  };
+  await page.route('**/*', slowActions);
   await page.getByText('Live (public website)').click();
+  await expect(page.getByRole('heading', { name: 'Checks before publishing to Live' })).toBeVisible();
+  await expect(page.getByText('Checking…')).toBeVisible();
+  await expect(checks).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Publish to Live' })).toBeDisabled();
+  await page.unroute('**/*', slowActions);
   await expect(checks.getByText('Must fix:').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Publish to Live' })).toBeDisabled();
   // The greyed-out button says why (extension check 2026-11-16).
