@@ -206,10 +206,29 @@ importers:
         version: 4.3.5
 
   packages/ai:
+    dependencies:
+      '@ai-sdk/anthropic':
+        specifier: 4.0.119
+        version: 4.0.119(zod@4.6.7)
+      '@platform/schema':
+        specifier: workspace:*
+        version: link:../schema
+      ai:
+        specifier: 7.1.4
+        version: 7.1.4(zod@4.6.7)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
+      '@platform/templates':
+        specifier: workspace:*
+        version: link:../templates
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
+      '@vitest/coverage-v8':
+        specifier: 5.1.2
+        version: 5.1.2(vitest@5.1.2)
 
   packages/auth:
     dependencies:
@@ -512,21 +531,15 @@ importers:
 
   spikes/spike-h-ai-live:
     dependencies:
-      '@ai-sdk/anthropic':
-        specifier: 4.0.119
-        version: 4.0.119(zod@4.6.7)
+      '@platform/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@platform/schema':
         specifier: workspace:*
         version: link:../../packages/schema
       '@platform/templates':
         specifier: workspace:*
         version: link:../../packages/templates
-      ai:
-        specifier: 7.1.4
-        version: 7.1.4(zod@4.6.7)
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^22.20.7

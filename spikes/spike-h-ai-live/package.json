@@ -11,11 +11,9 @@
     "spike:live": "vitest run --config vitest.live.config.ts"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "4.0.119",
+    "@platform/ai": "workspace:*",
     "@platform/schema": "workspace:*",
-    "@platform/templates": "workspace:*",
-    "ai": "7.1.4",
-    "zod": "4.6.7"
+    "@platform/templates": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.20.7"

@@ -37,7 +37,8 @@ async function onboard(browser: Browser, label: string): Promise<Actor> {
   const submit = page.getByRole('button', { name: 'Create account' });
   await expect(submit).toBeEnabled({ timeout: 60_000 });
   await submit.click();
-  await expect(page.getByText(email)).toBeVisible();
+  // DG-44: on a cold development server the first sign-up also compiles the auth route it calls.
+  await expect(page.getByText(email)).toBeVisible({ timeout: 60_000 });
 
   // The capture inbox is per dev server; the link is the only way to verify (FR-AUTH-01).
   await page.goto('/dev/mailbox');
@@ -82,6 +83,11 @@ test.beforeAll(async ({ browser, request }) => {
   test.setTimeout(300_000);
   for (const path of ['/sign-up', '/sign-in', '/dev/mailbox', '/api/auth/ok']) await request.get(path);
   await request.get(`http://127.0.0.1:${SITES_PORT}/api/health`);
+  // DG-44: a plain request does not load the page's scripts, so open the form once in a browser as well.
+  const warm = await browser.newPage();
+  await warm.goto('/sign-up', { timeout: 120_000 });
+  await expect(warm.getByRole('button', { name: 'Create account' })).toBeEnabled({ timeout: 120_000 });
+  await warm.close();
   a = await onboard(browser, 'a');
   b = await onboard(browser, 'b');
 });

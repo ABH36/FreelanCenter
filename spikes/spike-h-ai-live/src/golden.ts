@@ -4,7 +4,12 @@
  */
 import { parseSiteConfig, type Section, type SiteConfig } from '@platform/schema';
 import { getBuiltInTemplate } from '@platform/templates';
-import type { RunResult } from './harness';
+
+/** The site after the edit (unchanged for noChange) and the model's reason if it changed nothing. */
+export interface RunResult {
+  config: SiteConfig;
+  noChange: string | null;
+}
 
 export interface Golden {
   id: string;
