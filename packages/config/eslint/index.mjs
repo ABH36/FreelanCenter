@@ -157,6 +157,8 @@ export const platformConfig = tseslint.config(
                 '@platform/db/admin',
                 '@platform/workspaces',
                 '@platform/jobs',
+                // P4 S1: the AI engine holds the Anthropic key, which never goes to the sites project.
+                '@platform/ai',
                 '@prisma/*',
               ],
               message: VISITOR_ONLY,

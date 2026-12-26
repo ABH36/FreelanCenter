@@ -2,7 +2,7 @@
  * The schema the MODEL sees ("wire" form) and its deterministic conversion to the product's `PatchOperation[]`.
  *
  * Why not send `patchSchema` itself: `updateSection.props` is an open record there, and Claude's structured output
- * returns `{}` for a record (it can only fill listed keys). Two candidates are compared live:
+ * returns `{}` for a record (it can only fill listed keys). Two forms exist until the live test (DG-07) picks one:
  *   typed  every block's props are spelled out; optional fields are required-but-nullable (nulls are dropped here)
  *   json   props travel as a JSON string; a small schema, but nothing constrains the props until our own validation
  * Either way the answer is untrusted: `toOperations` + `applyPatch` (whole-config validation) decide.
@@ -225,7 +225,7 @@ export function toOperations(answer: unknown, current: SiteConfig): Conversion {
   };
   const newSection = (id: unknown, raw: unknown, at: string) => {
     const { type, variant, visible, props } = readContent(raw, at);
-    const fallback = type in BLOCKS ? BLOCKS[type as keyof typeof BLOCKS].variants[0] : '';
+    const fallback = Object.hasOwn(BLOCKS, type) ? BLOCKS[type as keyof typeof BLOCKS].variants[0] : '';
     return { id, type, variant: variant ?? fallback, visible: visible ?? true, props };
   };
 

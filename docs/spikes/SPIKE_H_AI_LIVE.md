@@ -3,6 +3,8 @@
 **Status: PARTIAL. Offline half EXECUTED 2026-12-26 (27/27 tests). Live half NOT EXECUTED: on hold by the Owner's decision of 2026-12-26 (no paid step now, `docs/governance/PHASE_4_PLAN.md` section 3, H1).**
 Code: [spikes/spike-h-ai-live](../../spikes/spike-h-ai-live). No real model has been called and nothing has been spent.
 
+**Update 2026-12-26 (P4 S1):** the harness became the product engine in `packages/ai`, with its tests; this spike keeps the golden requests, the spending limit and the live runner, and now measures that engine.
+
 ## Question
 
 Do Claude Sonnet 5.6 and Claude Haiku 5.5 turn a request into a valid, correct edit of our real templates, and at what cost and speed?

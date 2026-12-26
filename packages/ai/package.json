@@ -10,9 +10,17 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "4.0.119",
+    "@platform/schema": "workspace:*",
+    "ai": "7.1.4",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7"
+    "@platform/templates": "workspace:*",
+    "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "5.1.2"
   }
 }

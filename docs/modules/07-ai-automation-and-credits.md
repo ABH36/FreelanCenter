@@ -1,6 +1,6 @@
 # 07 — AI Automation and Credits
 
-**Status:** Planned (P4). **SRS:** FR-AI-01..12; §8; SEC-07/12/17.
+**Status:** In progress (P4). S1 (engine, no user-facing part) is built and tested with a stubbed model only; live results are on hold (DG-07, DG-50). Plan: `docs/governance/PHASE_4_PLAN.md`. **SRS:** FR-AI-01..12; §8; SEC-07/12/17.
 
 ## Outcome
 
@@ -15,7 +15,7 @@ Authorized prompt + selected scope → rate/entitlement check → reserve credit
 → optimistic draft apply + ChangeSet/audit → commit/refund ledger
 ```
 
-Models are configuration, not hard-coded identifiers. Light tasks and heavy creative tasks route separately. The model sees minimum necessary context; secrets, full cross-tenant data and instruction-bearing uploads are excluded. The output cannot persist unless it validates and a user accepts it.
+The flow up to schema and policy validation is `proposeSiteEdit` in `packages/ai` (`docs/reports/PHASE_4_S1_AI_ENGINE.md`); it saves nothing. Models are configuration, not hard-coded identifiers. Light tasks and heavy creative tasks route separately. The model sees minimum necessary context; secrets, full cross-tenant data and instruction-bearing uploads are excluded. The output cannot persist unless it validates and a user accepts it.
 
 ## Credits, quality and automation
 

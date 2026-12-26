@@ -11,7 +11,7 @@ One pull request each, in this order. Each slice follows the Owner's steps: plan
 | Slice | Content                                              | Requirement         | Migration | Status                                                                     |
 | ----- | ---------------------------------------------------- | ------------------- | --------- | -------------------------------------------------------------------------- |
 | S0    | Live test of the real models                         | DG-07, ADR-008      | No        | Offline half built; live half **on hold** (section 3)                      |
-| S1    | AI engine: router, prompts, validation, repair       | FR-AI-01, 03, 06    | No        | Next, with a stubbed model                                                 |
+| S1    | AI engine: router, prompts, validation, repair       | FR-AI-01, 03, 06    | No        | Built with a stubbed model; approved 2026-12-26, in review                 |
 | S2    | Credit ledger, AI jobs, model table, platform limits | FR-AI-04            | Yes       | After S1, with a stubbed model                                             |
 | S3    | Rate limits, queue, circuit breaker                  | FR-AI-05            | Yes       | After S2, with a stubbed model                                             |
 | S4    | Prompt panel, diff, Accept and Reject                | FR-AI-01            | No        | **On hold**: needs S0 live and the production key                          |
