@@ -115,6 +115,18 @@ describe('tenant tables follow the SRS 5.3 structure', () => {
       ]);
     }
   });
+
+  // The matrix's INSERT check reads the row back (RETURNING), so the SELECT policy alone can make it pass. For tables
+  // that only functions write, the missing grant is the boundary, and it is checked here by itself.
+  it('app_user holds no INSERT on the tables that only functions write', async () => {
+    const { rows } = await admin.query<{ name: string }>(
+      `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'app' AND c.relname = ANY($1) AND NOT has_any_column_privilege('app_user', c.oid, 'INSERT')
+        ORDER BY c.relname`,
+      [TABLE_NAMES],
+    );
+    expect(rows.map((r) => r.name)).toEqual(['ai_credit_ledger', 'ai_jobs', 'domains', 'review_approvals']);
+  });
 });
 
 describe('non-tenant relations are unreachable for app_user', () => {

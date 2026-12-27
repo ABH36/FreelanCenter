@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  AI_RECONCILE_FUNCTION,
   EVENTS,
   INVITATION_EMAIL_FUNCTION,
   InvalidPayloadError,
   JobsConfigError,
   PACKAGE_NAME,
+  createAiReconcileFunction,
   createInlineJobs,
   createInngestClient,
   createInvitationEmailFunction,
@@ -163,6 +165,16 @@ describe('S6: notification e-mail and outbox sweep', () => {
     expect(fn.opts).toMatchObject({
       id: OUTBOX_SWEEP_FUNCTION.id,
       triggers: [{ cron: '*/5 * * * *' }],
+      concurrency: [{ limit: 1 }],
+    });
+  });
+
+  it('the AI credit check runs once a night at 03:00 in India (P4 S2)', () => {
+    const client = createInngestClient({ transport: 'inngest', isDev: true });
+    const fn = createAiReconcileFunction(client, { reconcile: vi.fn() });
+    expect(fn.opts).toMatchObject({
+      id: AI_RECONCILE_FUNCTION.id,
+      triggers: [{ cron: '30 21 * * *' }],
       concurrency: [{ limit: 1 }],
     });
   });

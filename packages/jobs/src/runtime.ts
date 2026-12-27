@@ -52,6 +52,14 @@ export const OUTBOX_SWEEP_FUNCTION = {
   retries: 1,
 } as const;
 
+/** P4 S2 (FR-AI-04): the nightly AI credit check, 03:00 in India. */
+export const AI_RECONCILE_FUNCTION = {
+  id: 'ai-reconcile-v1',
+  name: 'ai.credits.reconcile.v1',
+  cron: '30 21 * * *',
+  retries: 2,
+} as const;
+
 export interface DeadLetter<I = InvitationCreated> {
   /** null when the payload itself was invalid (no ids to attach it to). */
   ids: I | null;
@@ -83,12 +91,23 @@ export interface OutboxSweeper {
   sweep(): Promise<{ dispatched: number; failed: number }>;
 }
 
+export interface AiCreditReconciler {
+  /** Safe to repeat: closes requests that never settled, and otherwise only counts. */
+  reconcile(): Promise<{
+    expired: number;
+    jobMismatches: number;
+    negativeBalances: number;
+    monthMismatches: number;
+  }>;
+}
+
 export interface JobHandlers {
   invitationEmail: InvitationEmailHandler;
   /** Optional so a process that sends no notification e-mail (some test suites) need not wire one. */
   notificationEmail?: NotificationEmailHandler;
   outboxSweep?: OutboxSweeper;
   hostCacheInvalidation?: HostCacheInvalidationHandler;
+  aiReconcile?: AiCreditReconciler;
 }
 
 export interface JobEmitter {
@@ -259,6 +278,19 @@ export function createOutboxSweepFunction(client: Inngest, sweeper: OutboxSweepe
   );
 }
 
+export function createAiReconcileFunction(client: Inngest, reconciler: AiCreditReconciler) {
+  return client.createFunction(
+    {
+      id: AI_RECONCILE_FUNCTION.id,
+      name: AI_RECONCILE_FUNCTION.name,
+      triggers: [{ cron: AI_RECONCILE_FUNCTION.cron }],
+      retries: AI_RECONCILE_FUNCTION.retries,
+      concurrency: [{ limit: 1 }],
+    },
+    async ({ step }) => step.run('reconcile-ai-credits', () => reconciler.reconcile()),
+  );
+}
+
 /** Production path: signed events to Inngest, functions served at `/api/inngest`. */
 export function createInngestJobs(
   config: JobsConfig,
@@ -276,6 +308,7 @@ export function createInngestJobs(
     ...(handlers.hostCacheInvalidation
       ? [createHostCacheInvalidationFunction(client, handlers.hostCacheInvalidation)]
       : []),
+    ...(handlers.aiReconcile ? [createAiReconcileFunction(client, handlers.aiReconcile)] : []),
   ];
   const route = serve({ client, functions, servePath: SERVE_PATH, serveOrigin: options.serveOrigin });
   return {
@@ -318,7 +351,7 @@ export function createInngestJobs(
 
 /**
  * Local development and tests: the same handlers, in-process, after the response; one attempt, then the
- * dead-letter hook. There is no cron: the outbox sweep runs only when called. `loadJobsConfig` refuses this
+ * dead-letter hook. There is no cron: the outbox sweep and the AI credit check run only when called. `loadJobsConfig` refuses this
  * transport on any deployment.
  */
 export function createInlineJobs(handlers: JobHandlers, defer: Defer): Jobs {

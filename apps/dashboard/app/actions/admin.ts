@@ -2,7 +2,7 @@
 /**
  * Admin console server actions (P1 S8; FR-ADM-02, SEC-17). The principal comes from the server-side session and
  * the database re-checks the platform-admin grant, TOTP and step-up on every call; the workspace id in the form
- * is only a selector. Both actions are registered in tests/isolation/src/actions.ts; the cross-workspace reach is
+ * is only a selector. Every action is registered in tests/isolation/src/actions.ts; the cross-workspace reach is
  * by design and its authorization is probed by tests/isolation/src/admin.test.ts.
  */
 import { revalidatePath } from 'next/cache';
@@ -55,5 +55,40 @@ export async function setWorkspaceStatusAction(_prev: ActionState, form: FormDat
     revalidatePath('/admin', 'layout');
     if (!changed) return { ok: 'Nothing changed: the workspace already had that status.' };
     return { ok: status === 'suspended' ? 'Workspace suspended.' : 'Workspace reactivated.' };
+  });
+}
+
+/** P4 S2 (FR-AI-04): the AI switch and monthly cap, with a reason (audited). */
+export async function setAiSettingsAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const principal = await requireAdmin();
+  return runAction(async () => {
+    const { changed } = await (
+      await adminService()
+    ).setAiSettings(principal, {
+      enabled: field(form, 'enabled'),
+      monthlyCapUsd: field(form, 'monthlyCapUsd'),
+      reason: field(form, 'reason'),
+    });
+    revalidatePath('/admin/ai');
+    return { ok: changed ? 'Saved.' : 'Nothing changed: these are the current values.' };
+  });
+}
+
+/** P4 S2 (FR-AI-04): add AI credits to a workspace, with a reason (audited). */
+export async function addAiCreditsAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const principal = await requireAdmin();
+  return runAction(async () => {
+    const { added, credits } = await (
+      await adminService()
+    ).addAiCredits(principal, {
+      workspaceId: field(form, 'workspaceId'),
+      credits: field(form, 'credits'),
+      requestId: field(form, 'requestId'),
+      reason: field(form, 'reason'),
+    });
+    revalidatePath('/admin/workspaces/[id]', 'page');
+    return {
+      ok: added ? `Added ${credits} AI credits.` : 'Nothing changed: these credits were already added.',
+    };
   });
 }

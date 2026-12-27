@@ -104,6 +104,21 @@ const MUTATIONS: Mutation[] = [
       'SET ROLE svc_definer; REVOKE EXECUTE ON FUNCTION app.operator_archive_builtin_template(text, text) FROM app_user; RESET ROLE',
     mustFail: ['no application role can execute the functions that write platform templates'],
   },
+  // P4 S2: AI credits. A tenant that can read another's ledger, or write its own, breaks the money rules.
+  {
+    name: 'permissive SELECT policy on the credit ledger',
+    apply: 'CREATE POLICY mutation ON app.ai_credit_ledger FOR SELECT TO app_user USING (true)',
+    revert: 'DROP POLICY mutation ON app.ai_credit_ledger',
+    mustFail: ['app.ai_credit_ledger SELECT: B row is invisible'],
+  },
+  {
+    name: 'tenant role may write the credit ledger',
+    apply: `GRANT INSERT ON app.ai_credit_ledger TO app_user;
+            CREATE POLICY mutation ON app.ai_credit_ledger FOR INSERT TO app_user WITH CHECK (true)`,
+    revert: `DROP POLICY mutation ON app.ai_credit_ledger;
+             REVOKE INSERT ON app.ai_credit_ledger FROM app_user`,
+    mustFail: ['app_user holds no INSERT on the tables that only functions write'],
+  },
   // P1 S8: the admin role. A tenant role executing a console function, or the console without its step-up check.
   {
     name: 'tenant role granted an admin console function',

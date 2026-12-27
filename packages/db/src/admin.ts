@@ -100,6 +100,25 @@ export interface AdminAbuseReportRow {
 
 export type AdminAbuseStatus = 'open' | 'dismissed' | 'actioned';
 
+/** P4 S2: the AI switch, the monthly cap and what this month (India time) has used of it. Micro-USD. */
+export interface AdminAiSettings {
+  enabled: boolean;
+  monthlyCapMicros: number;
+  /** Millicredits per workspace and month. */
+  monthlyGrant: number;
+  updatedAt: Date;
+  spentMicros: number;
+  reservedMicros: number;
+}
+
+/** P4 S2: one workspace's credits, in millicredits. */
+export interface AdminAiCredits {
+  monthly: number;
+  topup: number;
+  held: number;
+  monthlyGrant: number;
+}
+
 export interface AdminDatabaseOptions {
   connectionString: string;
   /** Client-side pool size (Spike B B-3: explicit). Default 3: the console has few concurrent users. */
@@ -162,6 +181,25 @@ export interface AdminDatabase {
   resolveAbuseReport(
     p: AdminPrincipal,
     input: { reportId: string; status: 'dismissed' | 'actioned'; note: string },
+    correlationId: string | null,
+  ): Promise<boolean>;
+  aiSettings(p: AdminPrincipal): Promise<AdminAiSettings>;
+  /** P4 S2: false when nothing changed. Audited with the reason. */
+  setAiSettings(
+    p: AdminPrincipal,
+    input: { enabled: boolean; monthlyCapMicros: number; reason: string },
+    correlationId: string | null,
+  ): Promise<boolean>;
+  /** null: no such workspace. */
+  aiCredits(
+    p: AdminPrincipal,
+    workspaceId: string,
+    correlationId: string | null,
+  ): Promise<AdminAiCredits | null>;
+  /** P4 S2: false when this request id was already applied. */
+  addAiCredits(
+    p: AdminPrincipal,
+    input: { workspaceId: string; credits: number; requestId: string; reason: string },
     correlationId: string | null,
   ): Promise<boolean>;
   /** Fails unless the connection role is app_admin without SUPERUSER or BYPASSRLS. */
@@ -405,6 +443,64 @@ export function createAdminDatabase(options: AdminDatabaseOptions): AdminDatabas
         [p.userId, p.sessionId, input.reportId, input.status, input.note, correlationId],
       );
       return row?.changed === true;
+    },
+
+    async aiSettings(p) {
+      const [r] = await query<{
+        enabled: boolean;
+        monthly_cap_micros: string;
+        monthly_grant: number;
+        updated_at: Date;
+        spent_micros: string;
+        reserved_micros: string;
+      }>('SELECT * FROM app.admin_get_ai_settings($1, $2)', [p.userId, p.sessionId]);
+      if (!r) throw new Error('the AI settings row is missing');
+      return {
+        enabled: r.enabled,
+        monthlyCapMicros: Number(r.monthly_cap_micros),
+        monthlyGrant: r.monthly_grant,
+        updatedAt: r.updated_at,
+        spentMicros: Number(r.spent_micros),
+        reservedMicros: Number(r.reserved_micros),
+      };
+    },
+
+    async setAiSettings(p, input, correlationId) {
+      const [row] = await query<{ changed: boolean }>(
+        'SELECT app.admin_set_ai_settings($1, $2, $3, $4, $5, $6) AS changed',
+        [p.userId, p.sessionId, input.enabled, input.monthlyCapMicros, input.reason, correlationId],
+      );
+      return row?.changed === true;
+    },
+
+    async aiCredits(p, workspaceId, correlationId) {
+      const [r] = await query<{ monthly: string; topup: string; held: string; monthly_grant: number }>(
+        'SELECT * FROM app.admin_get_ai_credits($1, $2, $3, $4)',
+        [p.userId, p.sessionId, workspaceId, correlationId],
+      );
+      if (!r) return null;
+      return {
+        monthly: Number(r.monthly),
+        topup: Number(r.topup),
+        held: Number(r.held),
+        monthlyGrant: r.monthly_grant,
+      };
+    },
+
+    async addAiCredits(p, input, correlationId) {
+      const [row] = await query<{ added: boolean }>(
+        'SELECT app.admin_add_ai_credits($1, $2, $3, $4, $5, $6, $7) AS added',
+        [
+          p.userId,
+          p.sessionId,
+          input.workspaceId,
+          input.credits,
+          input.requestId,
+          input.reason,
+          correlationId,
+        ],
+      );
+      return row?.added === true;
     },
 
     async verifyRole() {

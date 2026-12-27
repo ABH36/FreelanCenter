@@ -62,6 +62,11 @@ const jobs = createInngestJobs(
         return { dispatched: 0, failed: 0 };
       },
     },
+    aiReconcile: {
+      async reconcile() {
+        return { expired: 0, jobMismatches: 0, negativeBalances: 0, monthMismatches: 0 };
+      },
+    },
     // S7: the host-cache invalidation for apps/sites.
     hostCacheInvalidation: {
       async invalidate(h) {

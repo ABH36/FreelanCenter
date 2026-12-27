@@ -56,7 +56,13 @@ export type WorkspaceErrorCode =
   | 'ROLLBACK_TARGET'
   | 'VERSION_UNREADABLE'
   // P3 S8b: the client-approval gate.
-  | 'APPROVAL_REQUIRED';
+  | 'APPROVAL_REQUIRED'
+  // P4 S2: AI credits.
+  | 'AI_DISABLED'
+  | 'AI_NO_CREDITS'
+  | 'AI_PLATFORM_LIMIT'
+  | 'AI_DUPLICATE'
+  | 'AI_SITE_TOO_LARGE';
 
 const MESSAGES: Record<WorkspaceErrorCode, string> = {
   UPLOAD_RATE_LIMITED: 'You have uploaded many images recently. Try again in an hour.',
@@ -108,6 +114,12 @@ const MESSAGES: Record<WorkspaceErrorCode, string> = {
   VERSION_UNREADABLE: 'This version can no longer be shown or restored. Contact support.',
   APPROVAL_REQUIRED:
     'This workspace needs the client to approve exactly this content before it goes live. Publish it to staging and send a review link.',
+  AI_DISABLED: 'AI is not available right now. Try again later.',
+  AI_NO_CREDITS:
+    'This workspace does not have enough AI credits for this request. New credits come on the 1st of the month.',
+  AI_PLATFORM_LIMIT: 'AI has reached its limit for this month. Try again next month, or contact support.',
+  AI_DUPLICATE: 'This request was already sent. Check the result, or write a new request.',
+  AI_SITE_TOO_LARGE: 'This site is too large for an AI request. Change it in the editor instead.',
 };
 
 export class WorkspaceError extends Error {

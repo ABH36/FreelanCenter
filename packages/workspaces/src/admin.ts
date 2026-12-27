@@ -24,6 +24,9 @@ export const ADMIN_PAGE_SIZE = 50;
 /** P3 S10a (FR-ABU-01): a report older than this without a decision is past its review target. */
 export const ABUSE_REPORT_SLA_HOURS = 24;
 export const ADMIN_REASON = { min: 3, max: 500 } as const;
+/** P4 S2: limits of the AI controls; the database checks the same values. */
+export const AI_MAX_CAP_USD = 1_000;
+export const AI_MAX_TOPUP = 1_000;
 const TOTP_CODE = /^\d{6}$/;
 const ACTION_FILTER = /^[a-z][a-z0-9_.]{0,99}$/;
 
@@ -44,6 +47,7 @@ export interface Page<T> {
 
 const correlationId = () => getLogContext()?.correlationId ?? null;
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+const wholeNumber = (value: unknown) => (/^\d{1,6}$/.test(text(value)) ? Number(text(value)) : null);
 const cursorOf = (value: unknown) => (typeof value === 'string' && isUuid(value) ? value : null);
 
 /** Database refusals of the admin functions as typed errors; anything else is rethrown. */
@@ -222,6 +226,80 @@ export function createAdminService(deps: AdminServiceDeps) {
         .catch(translate);
       logger?.info('admin.abuse_report.resolved', { userId: p.userId, reportId, status, changed });
       return { changed };
+    },
+
+    /** P4 S2 (FR-AI-04): the AI switch, the monthly cap and this month's use, in USD. */
+    async aiSettings(p: AdminPrincipal) {
+      const s = await db.aiSettings(p).catch(translate);
+      return {
+        enabled: s.enabled,
+        monthlyCapUsd: s.monthlyCapMicros / 1e6,
+        monthlyGrantCredits: s.monthlyGrant / 1_000,
+        spentUsd: s.spentMicros / 1e6,
+        reservedUsd: s.reservedMicros / 1e6,
+        updatedAt: s.updatedAt,
+      };
+    },
+
+    /** P4 S2: turns AI on or off for the platform and sets the monthly cap, with a reason (audited). */
+    async setAiSettings(
+      p: AdminPrincipal,
+      input: { enabled: unknown; monthlyCapUsd: unknown; reason: unknown },
+    ): Promise<{ changed: boolean }> {
+      const reason = text(input.reason);
+      const cap = wholeNumber(input.monthlyCapUsd);
+      const fieldErrors: Record<string, string> = {};
+      if (input.enabled !== 'on' && input.enabled !== 'off') fieldErrors.enabled = 'Choose on or off.';
+      if (cap === null || cap > AI_MAX_CAP_USD)
+        fieldErrors.monthlyCapUsd = `Give a whole number of dollars from 0 to ${AI_MAX_CAP_USD}.`;
+      if (reason.length < ADMIN_REASON.min || reason.length > ADMIN_REASON.max)
+        fieldErrors.reason = `Give a reason of ${ADMIN_REASON.min} to ${ADMIN_REASON.max} characters.`;
+      if (cap === null || Object.keys(fieldErrors).length)
+        throw new WorkspaceError('INVALID_INPUT', fieldErrors);
+      const enabled = input.enabled === 'on';
+      const changed = await db
+        .setAiSettings(p, { enabled, monthlyCapMicros: cap * 1e6, reason }, correlationId())
+        .catch(translate);
+      logger?.info('admin.ai_settings.changed', {
+        userId: p.userId,
+        enabled,
+        monthlyCapUsd: cap,
+        changed,
+      });
+      return { changed };
+    },
+
+    /** P4 S2: a workspace's AI credits (audited as a view); null for a malformed or unknown id. */
+    async aiCredits(p: AdminPrincipal, workspaceId: unknown) {
+      if (typeof workspaceId !== 'string' || !isUuid(workspaceId)) return null;
+      const c = await db.aiCredits(p, workspaceId, correlationId()).catch(translate);
+      return c && { monthly: c.monthly / 1_000, topup: c.topup / 1_000, held: c.held / 1_000 };
+    },
+
+    /** P4 S2: adds credits that do not end with the month. `requestId` makes a form sent twice harmless. */
+    async addAiCredits(
+      p: AdminPrincipal,
+      input: { workspaceId: unknown; credits: unknown; requestId: unknown; reason: unknown },
+    ): Promise<{ added: boolean; credits: number }> {
+      const reason = text(input.reason);
+      const credits = wholeNumber(input.credits);
+      const fieldErrors: Record<string, string> = {};
+      if (credits === null || credits < 1 || credits > AI_MAX_TOPUP)
+        fieldErrors.credits = `Give a whole number from 1 to ${AI_MAX_TOPUP}.`;
+      if (reason.length < ADMIN_REASON.min || reason.length > ADMIN_REASON.max)
+        fieldErrors.reason = `Give a reason of ${ADMIN_REASON.min} to ${ADMIN_REASON.max} characters.`;
+      if (credits === null || Object.keys(fieldErrors).length)
+        throw new WorkspaceError('INVALID_INPUT', fieldErrors);
+      if (typeof input.workspaceId !== 'string' || !isUuid(input.workspaceId))
+        throw new WorkspaceError('NOT_FOUND');
+      if (typeof input.requestId !== 'string' || !isUuid(input.requestId))
+        throw new WorkspaceError('INVALID_INPUT');
+      const { workspaceId, requestId } = input as { workspaceId: string; requestId: string };
+      const added = await db
+        .addAiCredits(p, { workspaceId, credits, requestId, reason }, correlationId())
+        .catch(translate);
+      logger?.info('admin.ai_credits.added', { userId: p.userId, workspaceId, credits, added });
+      return { added, credits };
     },
   };
 }

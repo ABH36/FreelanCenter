@@ -65,6 +65,27 @@ const consoleCalls = (p: AdminPrincipal): Array<[string, () => Promise<unknown>]
         null,
       ),
   ],
+  // P4 S2: AI credits.
+  ['admin_get_ai_settings', () => console_.aiSettings(p)],
+  [
+    'admin_set_ai_settings',
+    () => console_.setAiSettings(p, { enabled: true, monthlyCapMicros: 1, reason: 'isolation probe' }, null),
+  ],
+  ['admin_get_ai_credits', () => console_.aiCredits(p, w.B.scope.workspaceId, null)],
+  [
+    'admin_add_ai_credits',
+    () =>
+      console_.addAiCredits(
+        p,
+        {
+          workspaceId: w.B.scope.workspaceId,
+          credits: 1,
+          requestId: '00000000-0000-7000-8000-000000000000',
+          reason: 'isolation probe',
+        },
+        null,
+      ),
+  ],
 ];
 
 const victimStatus = async () =>

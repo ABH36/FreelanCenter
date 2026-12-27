@@ -11,8 +11,8 @@ One pull request each, in this order. Each slice follows the Owner's steps: plan
 | Slice | Content                                              | Requirement         | Migration | Status                                                                     |
 | ----- | ---------------------------------------------------- | ------------------- | --------- | -------------------------------------------------------------------------- |
 | S0    | Live test of the real models                         | DG-07, ADR-008      | No        | Offline half built; live half **on hold** (section 3)                      |
-| S1    | AI engine: router, prompts, validation, repair       | FR-AI-01, 03, 06    | No        | Built with a stubbed model; approved 2026-12-26, in review                 |
-| S2    | Credit ledger, AI jobs, model table, platform limits | FR-AI-04            | Yes       | After S1, with a stubbed model                                             |
+| S1    | AI engine: router, prompts, validation, repair       | FR-AI-01, 03, 06    | No        | Built with a stubbed model; merged and deployed 2026-12-26 (PR #141)       |
+| S2    | Credit ledger, AI jobs, model table, platform limits | FR-AI-04            | Yes       | Built with a stubbed model; approved and live migration done 2026-12-27    |
 | S3    | Rate limits, queue, circuit breaker                  | FR-AI-05            | Yes       | After S2, with a stubbed model                                             |
 | S4    | Prompt panel, diff, Accept and Reject                | FR-AI-01            | No        | **On hold**: needs S0 live and the production key                          |
 | S5    | Copy in English, Hindi and Hinglish; category fix    | FR-AI-02, DG-49     | No        | **On hold**: needs S4. The category fix needs no AI and can be taken alone |
@@ -28,6 +28,7 @@ One pull request each, in this order. Each slice follows the Owner's steps: plan
 - **Models:** Claude Sonnet 5.6 for heavy tasks, Claude Haiku 5.5 for light ones. ADR-008 still names the older defaults; its update comes to the Owner with the S0 live results.
 - **Budget limits:** development $20 and production $25 a month, in two separate Claude Console workspaces, auto-reload off, e-mail alerts at 50% and 80%. These are limits, not fees.
 - **Credits (beta):** 1 credit = $0.01 of provider cost, 200 per workspace per month. The selling price is decided after the margin analysis of S11. Until Phase 6 only a platform admin gives top-ups.
+- **Credit rules (S2, approved 2026-12-26):** a request holds up to 30 credits ($0.30) and pays its real cost. A failed request costs the customer nothing; the platform counts its real cost. Monthly credits are spent first and end with the month; extra credits stay. A month starts on the 1st, India time. AI starts switched off, with a platform cap of $25 a month.
 - **AI-made prices** must be confirmed by a member before Live. The AI never writes testimonials or team members.
 - **SEO suggestions** are ticked in advance and applied only when a member accepts.
 - **Queue:** a member's request runs in the app; background work runs on Inngest. A new ADR comes with S3.

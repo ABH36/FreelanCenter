@@ -15,6 +15,7 @@
     "test:perf": "vitest run --config vitest.perf.config.ts"
   },
   "dependencies": {
+    "@platform/ai": "workspace:*",
     "@platform/auth": "workspace:*",
     "@platform/db": "workspace:*",
     "@platform/hosting": "workspace:*",

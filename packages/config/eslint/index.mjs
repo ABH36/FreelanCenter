@@ -28,10 +28,12 @@ const NO_JOB_SCOPE = {
   message:
     'withJobTenant is for background job handlers only (packages/workspaces/src/delivery.ts, notification-delivery.ts, host-cache.ts, outbox.ts).',
 };
-// No context at all; only the outbox sweep may open one (it reads nothing but app.outbox_pending()).
+// No context at all; only the outbox sweep (app.outbox_pending()) and the nightly AI credit check (app.ai_reconcile(),
+// P4 S2) may open one, and each calls nothing else in it.
 const NO_SYSTEM_SCOPE = {
   selector: "MemberExpression[property.name='withSystem']",
-  message: 'withSystem is for the outbox sweep only (packages/workspaces/src/outbox.ts).',
+  message:
+    'withSystem is for the outbox sweep and the AI credit check only (packages/workspaces/src/outbox.ts, ai-reconcile.ts).',
 };
 
 const VISITOR_ONLY =
@@ -106,6 +108,11 @@ export const platformConfig = tseslint.config(
       'packages/workspaces/src/host-cache.ts',
     ],
     rules: { 'no-restricted-syntax': ['error', NO_INNER_HTML, NO_SYSTEM_SCOPE] },
+  },
+  {
+    // The nightly AI credit check: no context, never a job scope.
+    files: ['packages/workspaces/src/ai-reconcile.ts'],
+    rules: { 'no-restricted-syntax': ['error', NO_INNER_HTML, NO_JOB_SCOPE] },
   },
   {
     // The outbox (dispatch in a job scope, sweep with no context), the data layer and test suites.

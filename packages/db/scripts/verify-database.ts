@@ -171,6 +171,16 @@ const tenantTables = await withClient('bootstrap', async (op) => {
     'new_account_live_publish_allowed',
     // P3 S10c: where a brand-name review stands.
     'brand_review_state',
+    // P4 S2: AI credits (members reserve and settle, the nightly check, the admin console).
+    'ai_active_models',
+    'ai_credit_balance',
+    'ai_reserve',
+    'ai_settle',
+    'ai_reconcile',
+    'admin_get_ai_settings',
+    'admin_set_ai_settings',
+    'admin_get_ai_credits',
+    'admin_add_ai_credits',
   ].sort();
   check(
     `SECURITY DEFINER functions: exactly the ${expectedDefiners.length} expected, owned by svc_definer, search_path pinned`,
@@ -233,12 +243,13 @@ const tenantTables = await withClient('bootstrap', async (op) => {
             pg_roles r
       WHERE n.nspname = 'app'
         AND p.proname IN ('admin_session_valid', 'admin_step_up_until', 'admin_step_up_locked_until',
-                          'admin_require', 'admin_audit', 'mask_email', 'admin_query_kind')
+                          'admin_require', 'admin_audit', 'mask_email', 'admin_query_kind',
+                          'ai_current_period', 'ai_lock_workspace', 'ai_available', 'ai_close_job', 'ai_expire_job')
         AND r.rolname IN ('app_user', 'app_auth', 'app_public', 'app_admin', 'migrator')
         AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')`,
   );
   check(
-    'admin console helpers are executable by no application role',
+    'admin console and AI credit helpers are executable by no application role',
     helperExec.length === 0,
     JSON.stringify(helperExec),
   );
@@ -271,6 +282,12 @@ await withClient('app', async (c) => {
       () => false,
       (e: { code?: string }) => e.code === '42501',
     ),
+  );
+  for (const table of ['ai_settings', 'ai_models', 'ai_platform_months'])
+    check(`app_user cannot read ${table} (P4 S2)`, await denied(c, `SELECT 1 FROM app.${table} LIMIT 1`));
+  check(
+    'app_user cannot write AI credits (P4 S2)',
+    await denied(c, 'INSERT INTO app.ai_credit_ledger DEFAULT VALUES'),
   );
   let nonZero = 0;
   for (let i = 0; i < 10; i++) {
