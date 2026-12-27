@@ -16,6 +16,7 @@ import type { TenantDatabase, Tx } from '@platform/db';
 import type { Logger } from '@platform/logger';
 import type { SiteConfig } from '@platform/schema';
 import type { AiUserLimiter } from './ai-limits';
+import { type UsageCount, addCredits, countUsage, monthStart, pickAiMonth } from './ai-usage';
 import { WorkspaceError, type WorkspaceErrorCode, translate } from './errors';
 import { createScopedRunner, memberActor, requireId } from './scoped';
 
@@ -25,6 +26,7 @@ const MILLICREDITS_PER_USD = 100_000;
 /** The most one request can hold (`c_maximum` in app.ai_reserve). */
 export const AI_MAX_RESERVATION = 30_000;
 const HISTORY_SIZE = 20;
+const USAGE_PROJECTS = 20;
 /** Must stay well under the 5 seconds after which app.ai_reserve forgets a waiting request. */
 const QUEUE_POLL_MS = 1_000;
 
@@ -48,6 +50,16 @@ export interface AiCreditsView {
     credits: number;
   }>;
   added: Array<{ id: string; createdAt: Date; kind: 'grant' | 'topup'; credits: number }>;
+}
+
+/** P4 S7 (FR-AI-11): one month of a workspace, in credits. What the requests cost us is not part of it. */
+export interface AiUsageView {
+  month: string;
+  total: UsageCount;
+  /** The projects that used most, then one line for the others. */
+  projects: Array<UsageCount & { id: string; name: string }>;
+  otherProjects: (UsageCount & { count: number }) | null;
+  tasks: Array<UsageCount & { task: string }>;
 }
 
 export interface SiteEditRequest {
@@ -88,6 +100,16 @@ const REFUSALS: Record<string, WorkspaceErrorCode> = {
 const credits = (millicredits: bigint | number) => Number(millicredits) / MILLICREDITS_PER_CREDIT;
 /** Whole micro-USD, rounded up; the small term absorbs binary fractions such as 0.1 + 0.2. */
 const micros = (usd: number) => Math.ceil(usd * 1e6 - 1e-6);
+
+const addUp = (counts: UsageCount[]): UsageCount =>
+  counts.reduce(
+    (sum, c) => ({
+      requests: sum.requests + c.requests,
+      failed: sum.failed + c.failed,
+      credits: addCredits(sum.credits, c.credits),
+    }),
+    { requests: 0, failed: 0, credits: 0 },
+  );
 
 export function createAiService(deps: AiServiceDeps) {
   const { db, logger } = deps;
@@ -193,6 +215,53 @@ export function createAiService(deps: AiServiceDeps) {
             createdAt: a.createdAt,
             kind: a.entryType === 'topup' ? 'topup' : 'grant',
             credits: credits(a.amount),
+          })),
+        };
+      });
+    },
+
+    /** P4 S7: requests and credits of one month (`YYYY-MM`; anything else: the current one) by project and by task. */
+    async usage(actorUserId: string, workspaceId: unknown, monthInput?: unknown): Promise<AiUsageView> {
+      const month = pickAiMonth(monthInput);
+      return query(actorUserId, workspaceId, 'ai.use', async (tx) => {
+        const groups = await tx.aiJob.groupBy({
+          by: ['projectId', 'task', 'status'],
+          where: { period: new Date(monthStart(month)) },
+          _count: { _all: true },
+          _sum: { charged: true },
+        });
+        const rows = groups.map((g) => ({
+          projectId: g.projectId,
+          task: g.task,
+          status: g.status,
+          requests: g._count._all,
+          charged: g._sum.charged ?? 0,
+        }));
+        const projects = countUsage(rows.map((r) => ({ ...r, key: r.projectId })));
+        const shown = projects.slice(0, USAGE_PROJECTS);
+        const others = projects.slice(USAGE_PROJECTS);
+        const names = new Map(
+          shown.length
+            ? (
+                await tx.project.findMany({
+                  where: { id: { in: shown.map((s) => s.key) } },
+                  select: { id: true, name: true },
+                })
+              ).map((s) => [s.id, s.name])
+            : [],
+        );
+        return {
+          month,
+          total: addUp(projects),
+          projects: shown.map(({ key, ...count }) => ({
+            ...count,
+            id: key,
+            name: names.get(key) ?? 'Project',
+          })),
+          otherProjects: others.length ? { ...addUp(others), count: others.length } : null,
+          tasks: countUsage(rows.map((r) => ({ ...r, key: r.task }))).map(({ key, ...count }) => ({
+            ...count,
+            task: key,
           })),
         };
       });

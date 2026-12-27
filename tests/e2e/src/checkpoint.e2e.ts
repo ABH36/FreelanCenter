@@ -8,7 +8,14 @@ import AxeBuilder from '@axe-core/playwright';
 import sharp from 'sharp';
 import { expect, test, type Browser, type BrowserContext, type Page, type Route } from '@playwright/test';
 import { SITES_DOMAIN, SITES_PORT } from '../playwright.config';
-import { appPool, asTenant, authPool, makeSteppedUpAdmin, userIdByEmail } from './local-stack';
+import {
+  addPastAiUsage,
+  appPool,
+  asTenant,
+  authPool,
+  makeSteppedUpAdmin,
+  userIdByEmail,
+} from './local-stack';
 
 const PASSWORD = 'E2e-Local-Pass-0123456789';
 const run = randomUUID().slice(0, 8);
@@ -219,6 +226,13 @@ test('A sees the AI credits of the workspace; B cannot open that page', async ()
   await expect(a.page.getByRole('heading', { name: 'AI credits', level: 1 })).toBeVisible();
   await expect(a.page.getByTestId('ai-credits-available')).toHaveText('200 credits');
   await expect(a.page.getByText('No AI requests yet.')).toBeVisible();
+  // P4 S7: the usage of a month, here an earlier one.
+  const months = a.page.getByRole('navigation', { name: 'Month' });
+  await expect(months.getByRole('link')).toHaveCount(6);
+  await months.getByRole('link').nth(1).click();
+  await expect(a.page).toHaveURL(/ai-credits\?month=\d{4}-\d{2}$/);
+  await expect(months.getByRole('link').nth(1)).toHaveAttribute('aria-current', 'page');
+  await expect(a.page.getByTestId('ai-usage')).toContainText('No AI requests in this month.');
   const foreign = await b.page.goto(`/w/${a.slug}/ai-credits`);
   expect(foreign?.status()).toBe(404);
 });
@@ -1396,12 +1410,31 @@ test('a platform admin adds AI credits and changes the AI cap; the workspace and
   await expect(b.page.getByTestId('ai-activity')).toContainText(
     /Running.*places.*Waiting.*claude-sonnet-5-6/,
   );
+  // P4 S7: the same month on both sides: credits for the workspace, credits and cost for the platform.
+  await addPastAiUsage({ workspaceId: a.workspaceId, projectId, userId: a.userId });
+  const past = b.page.getByRole('navigation', { name: 'Month' }).getByRole('link').nth(3);
+  const month = new URL((await past.getAttribute('href'))!, b.page.url()).search;
+  await past.click();
+  await expect(b.page).toHaveURL(new RegExp(`/admin/ai\\${month}$`));
+  await expect(b.page.getByTestId('ai-cost')).toContainText('Credits minus cost');
+  await expect(b.page.getByRole('region', { name: 'AI cost by workspace' })).toContainText(a.slug);
+  await expect(b.page.getByRole('region', { name: 'Failed requests by reason' })).toContainText(
+    'Took too long',
+  );
+  await a.page.goto(`/w/${a.slug}/ai-credits${month}`);
+  const usage = a.page.getByTestId('ai-usage');
+  await expect(usage).toContainText('12.5 credits for 3 requests, 1 failed.');
+  await expect(usage.getByRole('region', { name: 'AI usage by kind of request' })).toContainText(
+    'Search text (SEO)',
+  );
+  await expect(usage).not.toContainText('$');
+
   const cap = b.page.getByLabel('Monthly cap in US dollars');
   const before = await cap.inputValue();
   for (const value of [before === '999' ? '998' : '999', before]) {
     await b.page.goto('/admin/ai');
     await cap.fill(value);
-    await b.page.getByLabel('Reason').fill('E2E cap');
+    await b.page.getByRole('textbox', { name: 'Reason' }).fill('E2E cap');
     await b.page.getByRole('button', { name: 'Save' }).click();
     await expect(b.page.getByText('Saved.')).toBeVisible();
   }
@@ -1410,8 +1443,8 @@ test('a platform admin adds AI credits and changes the AI cap; the workspace and
 
   const found: string[] = [];
   for (const [page, path] of [
-    [a.page, `/w/${a.slug}/ai-credits`],
-    [b.page, '/admin/ai'],
+    [a.page, `/w/${a.slug}/ai-credits${month}`],
+    [b.page, `/admin/ai${month}`],
     [b.page, `/admin/workspaces/${a.workspaceId}`],
   ] as const) {
     await page.goto(path);

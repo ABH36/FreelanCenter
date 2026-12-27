@@ -204,8 +204,10 @@ export {
   type AiJobStatus,
   type AiService,
   type AiServiceDeps,
+  type AiUsageView,
   type SiteEditRequest,
   createAiService,
 } from './ai';
 export { type AiUserLimiter, createAiUserLimiter } from './ai-limits';
+export { type AiCostSummary, type UsageCount, aiMonths } from './ai-usage';
 export { type AiReconciliation, createAiReconciler } from './ai-reconcile';

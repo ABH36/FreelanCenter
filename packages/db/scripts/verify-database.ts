@@ -183,6 +183,10 @@ const tenantTables = await withClient('bootstrap', async (op) => {
     'admin_get_ai_credits',
     'admin_add_ai_credits',
     'admin_get_ai_activity',
+    // P4 S7: usage and cost.
+    'admin_get_ai_usage',
+    'admin_list_ai_usage',
+    'admin_get_job_failures',
   ].sort();
   check(
     `SECURITY DEFINER functions: exactly the ${expectedDefiners.length} expected, owned by svc_definer, search_path pinned`,

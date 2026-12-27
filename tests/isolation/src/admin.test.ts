@@ -68,6 +68,10 @@ const consoleCalls = (p: AdminPrincipal): Array<[string, () => Promise<unknown>]
   // P4 S2: AI credits.
   ['admin_get_ai_settings', () => console_.aiSettings(p)],
   ['admin_get_ai_activity', () => console_.aiActivity(p)],
+  // P4 S7: usage and cost.
+  ['admin_get_ai_usage', () => console_.aiUsage(p, '2026-12-01')],
+  ['admin_list_ai_usage', () => console_.listAiUsage(p, { period: '2026-12-01', offset: 0, limit: 5 }, null)],
+  ['admin_get_job_failures', () => console_.jobFailures(p)],
   [
     'admin_set_ai_settings',
     () => console_.setAiSettings(p, { enabled: true, monthlyCapMicros: 1, reason: 'isolation probe' }, null),

@@ -8,20 +8,20 @@ This file records the plan and the Owner's decisions. The requirements are in `S
 
 One pull request each, in this order. Each slice follows the Owner's steps: plan, approval, build, full evidence, approval, live migration with its own OK before the merge, push after asking, merge on the Owner's OK, production check, docs.
 
-| Slice | Content                                              | Requirement         | Migration | Status                                                                     |
-| ----- | ---------------------------------------------------- | ------------------- | --------- | -------------------------------------------------------------------------- |
-| S0    | Live test of the real models                         | DG-07, ADR-008      | No        | Offline half built; live half **on hold** (section 3)                      |
-| S1    | AI engine: router, prompts, validation, repair       | FR-AI-01, 03, 06    | No        | Built with a stubbed model; merged and deployed 2026-12-26 (PR #141)       |
-| S2    | Credit ledger, AI jobs, model table, platform limits | FR-AI-04            | Yes       | Built with a stubbed model; merged and deployed 2026-12-27 (PR #142)       |
-| S3    | Rate limits, queue, circuit breaker                  | FR-AI-05            | Yes       | Built with a stubbed model; merged and deployed 2026-12-27 (PR #143)       |
-| S4    | Prompt panel, diff, Accept and Reject                | FR-AI-01            | No        | **On hold**: needs S0 live and the production key                          |
-| S5    | Copy in English, Hindi and Hinglish; category fix    | FR-AI-02, DG-49     | No        | **On hold**: needs S4. The category fix needs no AI and can be taken alone |
-| S6    | Autopilot SEO after publish                          | FR-AI-07            | Yes       | **On hold**: needs S4                                                      |
-| S7    | Usage and admin cost dashboards                      | FR-AI-11, ADM-04    | Yes       | Needs S2; compares with the provider's bill only after the key exists      |
-| S8    | Theme colours from a logo                            | FR-AI-08            | No        | The deterministic part needs no AI; the AI fallback is **on hold**         |
-| S9    | AI design audit; name, address, phone check          | FR-AI-09, FR-SEO-04 | No        | The deterministic checks need no AI; the AI part is **on hold**            |
-| S10   | Image suggestions                                    | FR-AI-10            | Yes       | **On hold**: needs R2 (DG-35, DG-51)                                       |
-| S11   | 90 golden prompts, margin analysis, phase report     | SRS §12             | No        | **On hold**: needs S0 live and S4 to S9                                    |
+| Slice | Content                                              | Requirement         | Migration | Status                                                                                           |
+| ----- | ---------------------------------------------------- | ------------------- | --------- | ------------------------------------------------------------------------------------------------ |
+| S0    | Live test of the real models                         | DG-07, ADR-008      | No        | Offline half built; live half **on hold** (section 3)                                            |
+| S1    | AI engine: router, prompts, validation, repair       | FR-AI-01, 03, 06    | No        | Built with a stubbed model; merged and deployed 2026-12-26 (PR #141)                             |
+| S2    | Credit ledger, AI jobs, model table, platform limits | FR-AI-04            | Yes       | Built with a stubbed model; merged and deployed 2026-12-27 (PR #142)                             |
+| S3    | Rate limits, queue, circuit breaker                  | FR-AI-05            | Yes       | Built with a stubbed model; merged and deployed 2026-12-27 (PR #143)                             |
+| S4    | Prompt panel, diff, Accept and Reject                | FR-AI-01            | No        | **On hold**: needs S0 live and the production key                                                |
+| S5    | Copy in English, Hindi and Hinglish; category fix    | FR-AI-02, DG-49     | No        | **On hold**: needs S4. The category fix needs no AI and can be taken alone                       |
+| S6    | Autopilot SEO after publish                          | FR-AI-07            | Yes       | **On hold**: needs S4                                                                            |
+| S7    | Usage and admin cost dashboards                      | FR-AI-11, ADM-04    | Yes       | Approved 2026-12-27, built before S4 (needs no paid credits); live migration applied; merge open |
+| S8    | Theme colours from a logo                            | FR-AI-08            | No        | The deterministic part needs no AI; the AI fallback is **on hold**                               |
+| S9    | AI design audit; name, address, phone check          | FR-AI-09, FR-SEO-04 | No        | The deterministic checks need no AI; the AI part is **on hold**                                  |
+| S10   | Image suggestions                                    | FR-AI-10            | Yes       | **On hold**: needs R2 (DG-35, DG-51)                                                             |
+| S11   | 90 golden prompts, margin analysis, phase report     | SRS §12             | No        | **On hold**: needs S0 live and S4 to S9                                                          |
 
 ## 2. Decisions (Owner, 2026-12-26)
 
