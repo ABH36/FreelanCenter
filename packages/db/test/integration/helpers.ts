@@ -230,10 +230,13 @@ export async function seedWorkspace(db: TenantDatabase, auth: pg.Pool): Promise<
       },
       select: { id: true },
     });
+    // No job runs beside this suite, so these events would stay pending for good. app.outbox_pending returns at
+    // most 500 rows: two runs on one database (as CI does) would then hide the rows of outbox-sweep-order.
+    await tx.outboxEvent.updateMany({ where: { dispatchedAt: null }, data: { dispatchedAt: new Date() } });
   });
-  // P4 S2: this month's credit grant and one failed AI job; P4 S3: one request that stopped waiting (it takes no turn). Only the AI functions write
-  // those, as svc_definer.
-  // Neither changes a balance: the grant is the one the first request would write.
+  // P4 S2: this month's credit grant and one failed AI job; P4 S3: one request that stopped waiting (it takes no
+  // turn). Only the AI functions write those, as svc_definer. None changes a balance: the grant is the one the first
+  // request would write.
   const migrator = pool(urls.migrator, 1);
   try {
     await migrator.query(`

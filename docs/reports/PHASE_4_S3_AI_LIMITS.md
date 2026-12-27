@@ -35,24 +35,26 @@ The numbers are stored in the database and change through a reviewed migration.
 
 ## 4. Evidence (local, 2026-12-27)
 
-| Check                                         | Result                                                                                                                                                         |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sync-plan, lint, typecheck, unit tests, build | Pass                                                                                                                                                           |
-| Dependency audit (level high)                 | Pass; 3 moderate advisories, none high                                                                                                                         |
-| Database verification / schema drift          | 58 of 58 / none                                                                                                                                                |
-| Database integration                          | 231 of 232. The one failure is `outbox-sweep-order`: old pending rows in this local database, known since S0 and not from this slice. CI uses a fresh database |
-| Workspace services, with 50 members at once   | 292 of 292                                                                                                                                                     |
-| Sign-in and accounts                          | 213 of 213                                                                                                                                                     |
-| Host routing / jobs with the Inngest executor | 46 of 46 / 8 of 8                                                                                                                                              |
-| Tenant isolation                              | 439 of 439                                                                                                                                                     |
-| Isolation mutation check                      | 15 of 15                                                                                                                                                       |
-| End-to-end in the browser, with axe           | 28 of 28, fourth run                                                                                                                                           |
+| Check                                         | Result                                 |
+| --------------------------------------------- | -------------------------------------- |
+| sync-plan, lint, typecheck, unit tests, build | Pass                                   |
+| Dependency audit (level high)                 | Pass; 3 moderate advisories, none high |
+| Database verification / schema drift          | 58 of 58 / none                        |
+| Database integration                          | 232 of 232, twice on the same database |
+| Workspace services, with 50 members at once   | 292 of 292                             |
+| Sign-in and accounts                          | 213 of 213                             |
+| Host routing / jobs with the Inngest executor | 46 of 46 / 8 of 8                      |
+| Tenant isolation                              | 439 of 439                             |
+| Isolation mutation check                      | 15 of 15                               |
+| End-to-end in the browser, with axe           | 28 of 28, fourth run                   |
 
 **End-to-end, runs 1 to 3 failed:**
 
 - **Runs 1 and 2** timed out at the same test (turning a preview link off). The local database held 466 leftover templates from the test suites, so the templates page was 3.9 MB and took 13 to 16 seconds. The leftovers were archived in the local database, which gives it the same catalogue as CI. The page itself is recorded as DG-55.
 - **Run 3** passed 24 tests; then the computer went to sleep for 49 minutes in the middle of test 25.
 - **Run 4**, without a code change, passed all 28.
+
+**Database integration, first run in CI:** the suite passed on the fresh database and failed in `outbox-sweep-order` when CI ran it again. The same test had failed locally and was first put down to old local rows. The real cause was this slice: its new tests raised the pending events that one run leaves behind to about 250, and that test cannot see its own rows behind 500. The seed helper now closes its events (about 20 stay per run). No product code changed.
 
 **Workspace services, first run:** one older test (lost events are sent again) timed out behind a backlog of local test events. It passed after the backlog was worked off, and then the whole suite passed.
 
