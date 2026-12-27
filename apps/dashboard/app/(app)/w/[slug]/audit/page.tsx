@@ -40,6 +40,7 @@ const ACTION_LABELS: Record<string, string> = {
   'site.brand_review_requested': 'Sent for review by the platform team',
   // P4 S2.
   'admin.ai_credits.added': 'AI credits added',
+  'admin.ai_credits.viewed': 'AI credits viewed',
 };
 
 /** P3 S8c (DG-37 (j)): what changed, from the row's metadata, for the events whose label alone does not say. */
