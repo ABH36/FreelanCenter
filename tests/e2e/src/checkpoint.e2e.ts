@@ -766,6 +766,26 @@ test('A publishes to Staging, shares a review link, fixes the demo details, publ
   await expect(phone).toHaveValue('+919812345678');
   await expect(phone).not.toHaveAttribute('aria-invalid', 'true');
 
+  // P4 S9 (FR-SEO-04): the template's street address blocks Live like its phone number does; another number in a
+  // text is only a warning, with its place.
+  const tagline = page.getByRole('textbox', { name: 'Tagline(optional)', exact: true });
+  const taglineBefore = await tagline.inputValue();
+  await tagline.fill('Call us on 98260 12345');
+  await expect(status).toHaveText('All changes saved', { timeout: 30_000 });
+  await nav.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.getByText('Live (public website)').click();
+  await expect(checks.getByText(/The template's sample street address is still on the site/)).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(
+    checks.getByRole('listitem').filter({ hasText: /98260 12345, which is not in Business details/ }),
+  ).toHaveText(/^Check: Business details\. /);
+  await nav.getByRole('button', { name: 'Business details' }).click();
+  await expect(tagline).toBeEnabled({ timeout: 30_000 });
+  await tagline.fill(taglineBefore);
+  await page.getByRole('textbox', { name: 'Line1(optional)', exact: true }).fill('4 Palasia Square');
+  await expect(status).toHaveText('All changes saved', { timeout: 30_000 });
+
   // P3 S9d (DG-40): the page search texts still name the template's sample business, which blocks Live.
   await nav.getByRole('button', { name: 'Publish', exact: true }).click();
   await page.getByText('Live (public website)').click();
@@ -790,6 +810,7 @@ test('A publishes to Staging, shares a review link, fixes the demo details, publ
     timeout: 30_000,
   });
   await expect(checks.getByText(/sample team members are still on the site/)).toBeVisible();
+  await expect(checks.getByText(/which is not in Business details|sample street address/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Publish to Live' })).toBeDisabled();
   for (const part of [/^Testimonials/, /^Team/]) {
     await nav.getByRole('button', { name: part }).first().click();
@@ -1286,6 +1307,13 @@ test('a bank name holds Live until the platform team reviews it; "Send for revie
     await lockPool.end();
   }
 
+  // P4 S9: without a WhatsApp number the page's WhatsApp buttons are something to fix too, so put it back: from here
+  // the bank name is all that holds Live.
+  if (whatsappBefore) {
+    await whatsapp.fill(whatsappBefore);
+    await expect(status).toHaveText('All changes saved', { timeout: 30_000 });
+  }
+
   // DG-46: checks that cannot be loaded say so (no "Checking…" for good) and load again with "Try again".
   await page.context().setOffline(true);
   await nav.getByRole('button', { name: 'Publish', exact: true }).click();
@@ -1317,12 +1345,10 @@ test('a bank name holds Live until the platform team reviews it; "Send for revie
   await expect(checks.getByText(/sent to the platform team for review/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send for review' })).toHaveCount(0);
 
-  // Put the name and the WhatsApp number back for the checks that follow.
+  // Put the name back for the checks that follow.
   await nav.getByRole('button', { name: 'Business details' }).click();
   await expect(name).toBeEnabled({ timeout: 30_000 });
   await name.fill(before);
-  if (whatsappBefore)
-    await page.getByRole('textbox', { name: 'Whatsapp(optional)', exact: true }).fill(whatsappBefore);
   await expect(status).toHaveText('All changes saved', { timeout: 30_000 });
 });
 

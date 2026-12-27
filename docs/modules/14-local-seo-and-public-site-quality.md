@@ -1,6 +1,6 @@
 # 14 — Local SEO and Public-Site Quality
 
-**Status:** Planned across P2/P4/P7A. **SRS:** FR-SEO-01..05, FR-TPL-03/10, FR-PUB-04, FR-AI-07.
+**Status:** FR-SEO-01 to 03 implemented (P2). FR-SEO-04 partly built (P4 S9: name, address and phone check, Maps link; the Google Business Profile link is DG-57). FR-SEO-05 planned. **SRS:** FR-SEO-01..05, FR-TPL-03/10, FR-PUB-04, FR-AI-07.
 
 ## Outcome
 
