@@ -1,6 +1,6 @@
 # Phase 4, slice S7: AI usage and cost
 
-**Status:** approved by the Owner 2026-12-27; live migration applied; not merged yet. **Date:** 2026-12-27 · **Requirements:** FR-AI-11, FR-ADM-04 · **Migration:** `20261227180000_p4_s7_ai_usage` (additive) · **Plan:** `docs/governance/PHASE_4_PLAN.md` (approved by the Owner 2026-12-27)
+**Status:** approved by the Owner 2026-12-27; live migration applied; merged and deployed 2026-12-27 (PR #145); production check passed the same day. **Date:** 2026-12-27 · **Requirements:** FR-AI-11, FR-ADM-04 · **Migration:** `20261227180000_p4_s7_ai_usage` (additive) · **Plan:** `docs/governance/PHASE_4_PLAN.md` (approved by the Owner 2026-12-27)
 
 **AI stays off on production and nothing was spent.** Until it is switched on, both pages show zeros there. S7 was taken before S4 to S6 because it needs no paid API credits.
 
@@ -60,7 +60,12 @@ What the new tests cover: groups, months and the year change in India time; tota
 ## 6. Before and after the merge
 
 1. **Before the merge:** the live migration, with the Owner's OK. Done 2026-12-27: it was the only pending one. Afterwards no drift, verification 58 of 58, live tests 6 passed and 1 skipped, both production health checks ok. The version now on production ignores the new functions.
-2. After the deploy: production check of both pages. No Inngest change.
+2. **After the deploy: production check passed on 2026-12-27, all 13 steps.** Both pages show the six months and zeros, AI is off, $0.00 of $25.00 spent, no failed background job in 7 days, no dollar amount on the workspace page, and one audit entry for each month viewed. "AI credits" opened in 1.3 seconds and the admin page in 3.8 seconds. No Inngest change.
+
+Findings of the check, corrected with this record:
+
+- Choosing a month scrolled the page to the top, away from the figures. It now keeps its place; the end-to-end test checks this.
+- September read "Sept", the other months have three letters. It now reads "Sep".
 
 ## 7. Rollback
 

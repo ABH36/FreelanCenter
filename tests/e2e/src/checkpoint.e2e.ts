@@ -1412,10 +1412,14 @@ test('a platform admin adds AI credits and changes the AI cap; the workspace and
   );
   // P4 S7: the same month on both sides: credits for the workspace, credits and cost for the platform.
   await addPastAiUsage({ workspaceId: a.workspaceId, projectId, userId: a.userId });
-  const past = b.page.getByRole('navigation', { name: 'Month' }).getByRole('link').nth(3);
+  const monthNav = b.page.getByRole('navigation', { name: 'Month' });
+  const past = monthNav.getByRole('link').nth(3);
   const month = new URL((await past.getAttribute('href'))!, b.page.url()).search;
   await past.click();
   await expect(b.page).toHaveURL(new RegExp(`/admin/ai\\${month}$`));
+  await expect(past).toHaveAttribute('aria-current', 'page');
+  // Found in the production check: choosing a month jumped to the top, away from the figures.
+  await expect(monthNav).toBeInViewport();
   await expect(b.page.getByTestId('ai-cost')).toContainText('Credits minus cost');
   await expect(b.page.getByRole('region', { name: 'AI cost by workspace' })).toContainText(a.slug);
   await expect(b.page.getByRole('region', { name: 'Failed requests by reason' })).toContainText(
