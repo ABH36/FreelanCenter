@@ -19,7 +19,7 @@ One pull request each, in this order. Each slice follows the Owner's steps: plan
 | S6    | Autopilot SEO after publish                          | FR-AI-07            | Yes       | **On hold**: needs S4                                                             |
 | S7    | Usage and admin cost dashboards                      | FR-AI-11, ADM-04    | Yes       | Built before S4 (needs no paid credits); merged and deployed 2026-12-27 (PR #145) |
 | S8    | Theme colours from a logo                            | FR-AI-08            | No        | The deterministic part needs no AI; the AI fallback is **on hold**                |
-| S9    | AI design audit; name, address, phone check          | FR-AI-09, FR-SEO-04 | No        | The deterministic checks need no AI; the AI part is **on hold**                   |
+| S9    | AI design audit; name, address, phone check          | FR-AI-09, FR-SEO-04 | No        | Part without AI built and approved 2026-12-27; the AI part is **on hold**         |
 | S10   | Image suggestions                                    | FR-AI-10            | Yes       | **On hold**: needs R2 (DG-35, DG-51)                                              |
 | S11   | 90 golden prompts, margin analysis, phase report     | SRS §12             | No        | **On hold**: needs S0 live and S4 to S9                                           |
 

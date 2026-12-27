@@ -1,12 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_TEXTS, parseSiteConfig } from '@platform/schema';
+import { SAMPLE_TEXTS, parseSiteConfig, sampleSection } from '@platform/schema';
 import { findBrandName } from './brands';
 import { runPreflight } from './preflight';
 
 const base = () => ({
   schemaVersion: '1.0',
-  business: { name: 'Sharma Gym', category: 'gym', phone: '+919811111111', email: 'hi@sharma.test' },
+  business: {
+    name: 'Sharma Gym',
+    category: 'gym',
+    phone: '+919811111111',
+    email: 'hi@sharma.test',
+    address: { line1: '4 Palasia', city: 'Indore', state: 'Madhya Pradesh', postalCode: '452001' },
+  },
   theme: {
     colors: {
       primary: '#E11D2E',
@@ -65,6 +71,7 @@ describe('runPreflight', () => {
     const template = base();
     const site = base();
     site.business.phone = '919811111111'; // same digits, other spelling
+    site.business.address.line1 = '7 Vijay Nagar';
     site.business.email = 'HI@Sharma.test';
     site.business.name = 'Another name';
     site.pages[0]!.seo = { title: 'Another name', description: 'Weights' } as never;
@@ -131,13 +138,80 @@ describe('runPreflight', () => {
     expect(run(c, 'staging').ok).toBe(true);
   });
 
-  it('a floating WhatsApp button falls back to the phone; without either it is broken', () => {
+  // P4 S9: the check follows the renderer. It used to accept a phone number for a WhatsApp button, which the site then
+  // left out without a word, and to refuse a call button that works with the WhatsApp number. The comparison with the
+  // renderer itself is in apps/dashboard/lib/preflight-buttons.test.ts.
+  it.each([
+    ['no number', {}, []],
+    ['phone only', { phone: '+919811111111' }, ['tel']],
+    ['WhatsApp only', { whatsapp: '+919811111112' }, ['tel', 'whatsapp']],
+    ['both', { phone: '+919811111111', whatsapp: '+919811111112' }, ['tel', 'whatsapp']],
+  ])(
+    'call and WhatsApp buttons are reported exactly when the site leaves them out: %s',
+    (_name, numbers, works: readonly string[]) => {
+      for (const action of ['whatsapp', 'tel'] as const) {
+        const c = base();
+        delete (c.business as { phone?: string }).phone;
+        Object.assign(c.business, numbers);
+        hero(c).props['primaryCta'] = { label: 'Contact', action };
+        const shown = works.includes(action);
+        expect(run(c).ok).toBe(shown);
+      }
+    },
+  );
+
+  it('P4 S9: the menu and floating WhatsApp buttons cannot be edited, so with a phone number they only warn', () => {
     const c = base();
-    c.footer.floatingAction = 'whatsapp';
-    expect(run(c).ok).toBe(true);
-    delete (c.business as { phone?: string }).phone;
     hero(c).props['primaryCta'] = { label: 'Mail us', action: 'mailto' };
-    expect(rules(run(c))).toContain('broken-link:blocking');
+    (c.navigation as { cta?: unknown }).cta = { label: 'Free trial', action: 'whatsapp' };
+    c.footer.floatingAction = 'both';
+    const r = run(c);
+    expect(r.ok).toBe(true);
+    expect(r.checks.map((x) => [x.level, x.where, x.message.split(',')[0]])).toEqual([
+      ['warning', 'Navigation', 'The menu button "Free trial" is not shown'],
+      ['warning', 'Footer', 'The floating WhatsApp button is not shown'],
+    ]);
+    (c.business as { whatsapp?: string }).whatsapp = '+919811111112';
+    expect(run(c).checks).toEqual([]);
+    // Neither number: nothing works, so Live waits as before.
+    delete (c.business as { whatsapp?: string }).whatsapp;
+    delete (c.business as { phone?: string }).phone;
+    expect(rules(run(c)).filter((x) => x === 'broken-link:blocking')).toHaveLength(3);
+  });
+
+  it("P4 S9: the template's street address blocks Live and warns for Staging, however it is written", () => {
+    const template = base();
+    Object.assign(template.business, { name: 'Iron Demo', phone: '+919800000000', email: 'demo@demo.test' });
+    template.business.address.line1 = '12 MG Road';
+    const site = base();
+    site.business.address.line1 = '12, M.G. Road';
+    expect(run(site, 'live', template).ok).toBe(true); // another spelling of the letters is not guessed
+    site.business.address.line1 = '12,  mg road ';
+    const live = run(site, 'live', template);
+    expect(rules(live)).toEqual(['demo-contact:blocking']);
+    expect(live.checks[0]!.message).toMatch(/^The template's sample street address is still on the site/);
+    expect(rules(run(site, 'staging', template))).toEqual(['demo-contact:warning']);
+  });
+
+  it('P4 S9: the new checks only warn, are capped like the others, and placeholder text stays one list', () => {
+    const c = base();
+    for (let i = 0; i < 12; i++)
+      (c.pages[0]!.sections as unknown[]).push({
+        id: `b${i}`,
+        type: 'cta-banner',
+        variant: 'solid',
+        visible: true,
+        props: {
+          headline: `Call 98260 1234${i % 10} [your name ${i}]`,
+          cta: { label: 'Call', action: 'tel' },
+        },
+      });
+    (c.business as { address?: unknown }).address = undefined;
+    const r = run(c);
+    expect(r.ok).toBe(true);
+    expect(rules(r)).toContain('business-details:warning');
+    expect(r.checks.filter((x) => x.rule === 'other-phone')).toHaveLength(9);
+    expect(r.checks.filter((x) => x.rule === 'placeholder-text')).toHaveLength(9);
   });
 
   it('a contact form warns that messages are not delivered yet (decision 2); the details variant does not', () => {
@@ -177,6 +251,15 @@ describe('runPreflight', () => {
     );
     expect(r.checks.find((x) => x.rule === 'seo')!.message).toMatch(/no search description/);
     expect(r.checks.find((x) => x.rule === 'placeholder-text')!.where).toBe('Home > Hero');
+  });
+
+  it('P4 S9: the label "Years of experience" is a leftover only while its figure is the sample too', () => {
+    const c = base();
+    const stats = { ...sampleSection('stats', 'row', 'stats') } as { props: { items: { value: string }[] } };
+    (c.pages[0]!.sections as unknown[]).push(stats);
+    expect(rules(run(c))).toEqual(['placeholder-text:warning']);
+    stats.props.items[0]!.value = '11';
+    expect(rules(run(c))).toEqual([]);
   });
 
   it('hidden sections are not checked; a home page with nothing visible warns', () => {
@@ -270,7 +353,13 @@ describe('demo-people', () => {
   };
   const template = {
     ...withPeople('Best gym in town, I lost 8 kg.', 'Vikram Rao'),
-    business: { name: 'Iron Demo', category: 'gym', phone: '+919800000000', email: 'demo@demo.test' },
+    business: {
+      ...base().business,
+      name: 'Iron Demo',
+      phone: '+919800000000',
+      email: 'demo@demo.test',
+      address: { line1: '1 Demo Street', city: 'Bhopal' },
+    },
   };
 
   it("the template's testimonials and team members block Live and warn on Staging", () => {

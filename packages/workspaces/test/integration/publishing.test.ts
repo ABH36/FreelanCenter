@@ -10,7 +10,7 @@ import { uuidv7 } from '@platform/db';
 import { createPublicDatabase } from '@platform/db/public';
 import { LOCAL_DATABASE_URLS } from '@platform/db/testing';
 import { createHostResolver, hostCacheKey, verifyStagingToken } from '@platform/hosting';
-import { replaceDemoSeo } from '@platform/schema';
+import { replaceDemoSeo, sampleSection } from '@platform/schema';
 import { createBuilderService } from '../../src/builder';
 import { WorkspaceError } from '../../src/errors';
 import { createPublishingService, versionChecksum } from '../../src/publishing';
@@ -188,6 +188,51 @@ describe('preflight (FR-PUB-04)', () => {
     expect(after.config.pages.some((p) => (p.seo?.title ?? '').includes(name))).toBe(true);
     const fixed = await publishing.preflight(viewer, at({ kind: 'live' }));
     expect(fixed.checks.some((c) => c.rule === 'demo-seo')).toBe(false);
+  });
+});
+
+describe('name, address and phone (P4 S9, FR-SEO-04)', () => {
+  it('another number in the texts warns and does not hold Live; a WhatsApp number that is missing does', async () => {
+    const { ws, editor, projectId, at, setPhone } = await project();
+    await setPhone('+919833333333');
+    const edit = async (operations: Parameters<typeof builder.applyChange>[1]['operations']) => {
+      const { revision } = await builder.getDraft(editor, ws.id, projectId);
+      await builder.applyChange(editor, {
+        ...at({}),
+        expectedRevision: revision,
+        changeId: uuidv7(),
+        operations,
+      });
+      return revision + 1;
+    };
+    const revision = await edit([{ op: 'updateBusiness', value: { tagline: 'Call 98260 12345' } }]);
+    const live = await publishing.preflight(ws.members.viewer!.id, at({ kind: 'live' }));
+    expect(live.ok).toBe(true);
+    expect(live.checks.find((c) => c.rule === 'other-phone')).toMatchObject({
+      level: 'warning',
+      where: 'Business details',
+    });
+    const published = await publishing.publish(
+      ws.owner.id,
+      at({ kind: 'live', expectedRevision: revision, publishKey: uuidv7() }),
+    );
+    expect(published.warnings).toBe(live.checks.length);
+
+    // The template has a phone number only: the site would leave a WhatsApp button out.
+    const { config } = await builder.getDraft(editor, ws.id, projectId);
+    const section = sampleSection('cta-banner', 'solid', 'banner');
+    const next = await edit([{ op: 'addSection', pageId: config.pages[0]!.id, section }]);
+    expect(
+      await code(
+        publishing.publish(ws.owner.id, at({ kind: 'live', expectedRevision: next, publishKey: uuidv7() })),
+      ),
+    ).toBe('PREFLIGHT_BLOCKED');
+    const last = await edit([{ op: 'updateBusiness', value: { whatsapp: '+919833333333' } }]);
+    expect(
+      await code(
+        publishing.publish(ws.owner.id, at({ kind: 'live', expectedRevision: last, publishKey: uuidv7() })),
+      ),
+    ).toBe('ok');
   });
 });
 

@@ -5,12 +5,15 @@
  *
  * Blocking vs warning (approved decisions 2 and 3, and the rules below):
  *   schema              the draft is not a valid SiteConfig                                   blocking (both)
- *   demo-contact        the template's demo business name, phone, WhatsApp or e-mail is still   blocking for Live,
- *                       on the site (visitors would call a stranger)                             warning for Staging
+ *   demo-contact        the template's demo business name, phone, WhatsApp, e-mail or (P4 S9)  blocking for Live,
+ *                       street address is still on the site (visitors would call a stranger)     warning for Staging
  *   demo-people         testimonials or team members from the template or "Add section" are   blocking for Live,
  *                       still on the site (made-up customers and staff shown as real; DG-48)   warning for Staging
  *   broken-link         a button or text link points to a page or section that does not exist,  blocking for Live,
- *                       or a call/WhatsApp/e-mail button has no number or address to use          warning for Staging
+ *                       or a call/WhatsApp/e-mail button has no number or address to use, so      warning for Staging
+ *                       the site leaves it out (P4 S9: the same rule as the renderer). Only a warning for the
+ *                       WhatsApp button of the menu and the floating one when there is a phone number: the editor
+ *                       cannot change those two, so a business without WhatsApp could never go live
  *   form-destination    a contact form is shown but messages are not delivered until lead        warning (decision 2;
  *                       capture exists (module 09, P5)                                            blocking from P5)
  *   placeholder-text    text added by "Add section" was left unchanged                          warning
@@ -19,10 +22,14 @@
  *   seo                 a page has no search title or description                               warning
  *   mobile-overflow     a word too long to wrap on a phone screen                                warning
  *   empty-page          the home page shows no section                                           warning
+ *   P4 S9 (site-checks.ts; FR-SEO-04, FR-AI-09)                                               warning
+ *                       other-phone, other-name, other-address, business-details,
+ *                       headline-length, claim-risk, and more of placeholder-text
  * Hidden sections are skipped: visitors never see them.
  */
-import { SAMPLE_TEXTS, findDemoSeo, parseSiteConfig } from '@platform/schema';
+import { SAMPLE_TEXTS, findDemoSeo, parseSiteConfig, sampleSection } from '@platform/schema';
 import { brandTexts, findBrandName } from './brands';
+import { type SiteCheckRule, checkSite } from './site-checks';
 import { contrastChecks } from '@platform/ui/color';
 
 export type PublishKind = 'staging' | 'live';
@@ -41,7 +48,8 @@ export type PreflightRule =
   | 'contrast'
   | 'seo'
   | 'mobile-overflow'
-  | 'empty-page';
+  | 'empty-page'
+  | SiteCheckRule;
 
 export interface PreflightCheck {
   rule: PreflightRule;
@@ -67,6 +75,8 @@ export const PREFLIGHT_LIMITS = {
 } as const;
 
 const SAMPLES = new Set(SAMPLE_TEXTS);
+const sampleStats = sampleSection('stats', 'row', 'sample');
+const SAMPLE_FIGURE = sampleStats.type === 'stats' ? sampleStats.props.items[0]?.value : undefined;
 const GENERIC_ALT =
   /^(image|img|photo|picture|pic|logo|banner|untitled|screenshot)\s*\d*$|\.(jpe?g|png|webp|gif)$/i;
 const URLISH = /^(https?:|mailto:|tel:|www\.)/i;
@@ -96,6 +106,7 @@ const sameValue = (a: string | undefined, b: string | undefined, normalise: (s: 
   Boolean(a && b && normalise(a) === normalise(b));
 const digits = (s: string) => s.replace(/\D/g, '').slice(-10);
 const lower = (s: string) => s.trim().toLowerCase();
+const street = (s: string) => lower(s).replace(/[\s,.-]+/g, ' ');
 
 // P3 S10c: what the brand-name check says, by review state (the S10b text promised a review that never started).
 const BRAND_REVIEW_TEXT: Record<BrandReviewState, string> = {
@@ -163,6 +174,8 @@ export function runPreflight(input: {
     if (sameValue(a.phone, b.phone, digits)) left.push('phone number');
     if (sameValue(a.whatsapp, b.whatsapp, digits)) left.push('WhatsApp number');
     if (sameValue(a.email, b.email, lower)) left.push('e-mail address');
+    // P4 S9: visitors would be sent to a street in another city.
+    if (sameValue(a.address?.line1, b.address?.line1, street)) left.push('street address');
     if (left.length) {
       add({
         rule: 'demo-contact',
@@ -238,8 +251,10 @@ export function runPreflight(input: {
   };
   const business = config.business;
   const contactMissing = (action: string): string | null => {
-    if (action === 'whatsapp' && !business.whatsapp && !business.phone) return 'a WhatsApp number';
-    if (action === 'tel' && !business.phone) return 'a phone number';
+    // P4 S9: what `resolveCta` (packages/blocks) needs to show the button. A phone number is not taken for WhatsApp (it
+    // may be a landline), so the button would be missing; a call button does fall back to the WhatsApp number.
+    if (action === 'whatsapp' && !business.whatsapp) return 'a WhatsApp number';
+    if (action === 'tel' && !business.phone && !business.whatsapp) return 'a phone number';
     if (action === 'mailto' && !business.email) return 'an e-mail address';
     return null;
   };
@@ -277,7 +292,19 @@ export function runPreflight(input: {
       }
     }
   };
-  if (config.navigation.cta) checkLinks(config.navigation.cta, 'Navigation');
+  // The editor cannot change these two buttons. Without WhatsApp but with a phone the site works, just without them.
+  const leftOut = (button: string, where: string) =>
+    add({
+      rule: 'broken-link',
+      level: 'warning',
+      message: `${button} is not shown, because there is no WhatsApp number. Add one in Business details if the business uses WhatsApp.`,
+      where,
+    });
+  const phoneOnly = Boolean(business.phone && !business.whatsapp);
+  const menuButton = config.navigation.cta;
+  if (menuButton?.action === 'whatsapp' && phoneOnly)
+    leftOut(`The menu button "${menuButton.label.slice(0, 40)}"`, 'Navigation');
+  else if (menuButton) checkLinks(menuButton, 'Navigation');
   for (const item of config.navigation.items) {
     const broken = brokenTarget(item.target);
     if (broken) {
@@ -290,7 +317,9 @@ export function runPreflight(input: {
     }
   }
   const floating = config.footer.floatingAction;
-  if ((floating === 'whatsapp' || floating === 'both') && contactMissing('whatsapp')) {
+  if ((floating === 'whatsapp' || floating === 'both') && phoneOnly) {
+    leftOut('The floating WhatsApp button', 'Footer');
+  } else if ((floating === 'whatsapp' || floating === 'both') && contactMissing('whatsapp')) {
     linkIssues.push({
       rule: 'broken-link',
       level: strict,
@@ -306,6 +335,14 @@ export function runPreflight(input: {
       where: 'Footer',
     });
   }
+
+  // ---- P4 S9: name, address and phone in the texts, and wording (warnings)
+  const site = checkSite(config, {
+    demoName: demo?.ok ? demo.config.business.name : null,
+    reported: (text) => SAMPLES.has(text),
+    sectionLabel: label,
+  }).map((f): PreflightCheck => ({ ...f, level: 'warning' }));
+  const siteChecks = (rule: SiteCheckRule) => site.filter((c) => c.rule === rule);
 
   // ---- per section
   const placeholders: PreflightCheck[] = [];
@@ -335,11 +372,17 @@ export function runPreflight(input: {
       checkLinks(section.props, where);
       checkAlt(section.props, where);
       const seen = new Set<string>();
+      // P4 S9: "Years of experience" under a real figure is a finished text (Wedding Royal uses it), not a leftover.
+      const realFigures = new Set(
+        section.type === 'stats'
+          ? section.props.items.filter((i) => i.value !== SAMPLE_FIGURE).map((i) => i.label)
+          : [],
+      );
       for (const { text, key } of strings(section.props)) {
         // DG-48: a sample quote or team name is reported once, by demo-people.
         const person =
           (section.type === 'testimonials' && key === 'quote') || (section.type === 'team' && key === 'name');
-        if (!person && SAMPLES.has(text) && !seen.has(text)) {
+        if (!person && !realFigures.has(text) && SAMPLES.has(text) && !seen.has(text)) {
           seen.add(text);
           placeholders.push({
             rule: 'placeholder-text',
@@ -385,7 +428,11 @@ export function runPreflight(input: {
       where: form,
     });
   }
-  limit(placeholders);
+  for (const rule of ['business-details', 'other-phone', 'other-address', 'other-name'] as const)
+    limit(siteChecks(rule));
+  limit([...placeholders, ...siteChecks('placeholder-text')]);
+  limit(siteChecks('claim-risk'));
+  limit(siteChecks('headline-length'));
   limit(alts);
 
   // ---- theme, SEO, layout

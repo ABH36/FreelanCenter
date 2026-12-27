@@ -26,7 +26,7 @@ const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
  * The demo name is worth looking for only when it is set and is not part of the business's own name: "Gupta Sweets"
  * in the texts of "Gupta Sweets Indore" may well be the business's short name, and replacing it would double it.
  */
-function demoPattern(config: SiteConfig, demoName: string | null | undefined): RegExp | null {
+export function demoNamePattern(config: SiteConfig, demoName: string | null | undefined): RegExp | null {
   const demo = demoName?.trim().replace(/\s+/g, ' ');
   if (!demo || demo.length < 3) return null;
   if (norm(config.business.name).includes(norm(demo))) return null;
@@ -35,7 +35,7 @@ function demoPattern(config: SiteConfig, demoName: string | null | undefined): R
 
 /** Pages whose search title or description still names the template's demo business. */
 export function findDemoSeo(config: SiteConfig, demoName: string | null | undefined): DemoSeoLeftover[] {
-  const pattern = demoPattern(config, demoName);
+  const pattern = demoNamePattern(config, demoName);
   if (!pattern) return [];
   const found: DemoSeoLeftover[] = [];
   for (const page of config.pages) {
@@ -62,7 +62,7 @@ export function clipSeoText(text: string, max: number): string {
  * keeping each text within its limit. Empty when there is nothing to replace.
  */
 export function replaceDemoSeo(config: SiteConfig, demoName: string | null | undefined): PatchOperation[] {
-  const pattern = demoPattern(config, demoName);
+  const pattern = demoNamePattern(config, demoName);
   if (!pattern) return [];
   const name = config.business.name.trim();
   const ops: PatchOperation[] = [];
