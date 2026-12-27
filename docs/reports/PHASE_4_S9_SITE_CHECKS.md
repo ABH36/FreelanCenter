@@ -1,6 +1,6 @@
 # Phase 4, slice S9 (part without AI): checks before publishing
 
-**Status:** built; waiting for the Owner's approval. **Date:** 2026-12-27 · **Requirements:** FR-SEO-04 (partly), FR-AI-09 (rule-based part) · **Migration:** none · **Plan:** `docs/governance/PHASE_4_PLAN.md` (approved by the Owner 2026-12-27)
+**Status:** approved by the Owner 2026-12-27; not merged yet. **Date:** 2026-12-27 · **Requirements:** FR-SEO-04 (partly), FR-AI-09 (rule-based part) · **Migration:** none · **Plan:** `docs/governance/PHASE_4_PLAN.md` (approved by the Owner 2026-12-27)
 
 The Publish panel now also tells a freelancer when the name, address or phone on a site does not fit its Business details, and when a text would hurt the business. It needs no AI, no key and no new service, and costs nothing.
 
@@ -28,7 +28,7 @@ A new test compares the check with the renderer for every button type and contac
 
 Each line names the page and section. Hidden sections are skipped. A site that is already live does not change; the checks run at the next publish. Rollback runs no checks, as before.
 
-**Different from the approved plan:** the WhatsApp button in the menu and the floating one only warn when there is a phone number. The editor cannot change these two buttons, so blocking them would have kept a business without WhatsApp from ever going live.
+**Different from the first plan (approved with the result, 2026-12-27):** the WhatsApp button in the menu and the floating one only warn when there is a phone number. The editor cannot change these two buttons, so blocking them would have kept a business without WhatsApp from ever going live.
 
 **Small correction beside it:** "Years of experience" under a real figure is no longer called a sample text. The Wedding Royal template uses these words itself.
 
