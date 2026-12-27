@@ -1,6 +1,6 @@
 # ADR-015: Limits, queue and circuit breaker for AI requests
 
-**Status:** Proposed (written with P4 S3; waits for the Owner's acceptance) · **Date:** 2026-12-27 · **SRS:** FR-AI-05, 8.4, R5 · **Related:** ADR-007 (Inngest), ADR-008 (Anthropic), ADR-013 (regions)
+**Status:** Accepted (Owner, 2026-12-27) · **Date:** 2026-12-27 · **SRS:** FR-AI-05, 8.4, R5 · **Related:** ADR-007 (Inngest), ADR-008 (Anthropic), ADR-013 (regions)
 
 ## Context
 

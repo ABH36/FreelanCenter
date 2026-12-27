@@ -32,7 +32,7 @@ One pull request each, in this order. Each slice follows the Owner's steps: plan
 - **AI limits (S3, approved 2026-12-27):** 5 requests a minute per member; 3 at once per workspace and 10 on the platform; up to 20 seconds of waiting; at most $2 of failed requests per workspace and day.
 - **AI-made prices** must be confirmed by a member before Live. The AI never writes testimonials or team members.
 - **SEO suggestions** are ticked in advance and applied only when a member accepts.
-- **Queue:** a member's request runs in the app; background work runs on Inngest. Limits, turns and pauses: ADR-015 (proposed with S3).
+- **Queue:** a member's request runs in the app; background work runs on Inngest. Limits, turns and pauses: ADR-015.
 - **Paid evals** run on a developer's computer inside the budget, never in CI. CI fails when a prompt or model changes without new results (from S11, when the first results exist).
 - **Keys:** development in `packages/ai/.env.local` (git-ignored); production only in the Vercel `dashboard` project, Production, marked Sensitive. Never in the `sites` project, in Preview (DG-30), in GitHub or in chat.
 - **No paid step now (2026-12-26):** the Owner has a Claude Pro plan. It includes no API credits (only Max, Ultra and Team do), and a claude.ai sign-in may not power a product without Anthropic's approval. The Owner chose to spend nothing now, to build S1 to S3 with a stubbed model, and to keep the paid work on record here.

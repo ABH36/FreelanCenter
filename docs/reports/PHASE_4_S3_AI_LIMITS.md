@@ -1,6 +1,6 @@
 # Phase 4, slice S3: limits, queue and circuit breaker for AI
 
-**Status:** approved by the Owner 2026-12-27; live migration applied; not merged yet. **Date:** 2026-12-27 · **Requirement:** FR-AI-05 · **Migration:** `20261227120000_p4_s3_ai_limits` · **Decision record:** ADR-015 (proposed) · **Plan:** `docs/governance/PHASE_4_PLAN.md`
+**Status:** approved by the Owner 2026-12-27; live migration applied; not merged yet. **Date:** 2026-12-27 · **Requirement:** FR-AI-05 · **Migration:** `20261227120000_p4_s3_ai_limits` · **Decision record:** ADR-015 (accepted 2026-12-27) · **Plan:** `docs/governance/PHASE_4_PLAN.md`
 
 **No real model has been called and nothing was spent.** AI stays off on production, and members still have no screen to start a request (S4).
 
