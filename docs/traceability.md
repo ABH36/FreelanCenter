@@ -123,10 +123,10 @@
 | FR-AI-06 | M | Model router: light model for extraction/SEO/classification; heavy model for creative multi-section edits. Con | Planned |
 | FR-AI-07 | M | Autopilot SEO on publish (event-driven): title, meta description, alt texts, OG data, LocalBusiness JSON-LD su | Planned |
 | FR-AI-08 | M | Logo colour extraction (deterministic algorithm first, e.g., k-means/palette; LLM vision only as fallback) → p | Planned |
-| FR-AI-09 | S | AI preflight design audit (headline length on mobile, tone consistency, leftover placeholders, claim-risk phra | Rule-based part built, approved (P4 S9; PHASE_4_S9_SITE_CHECKS.md); AI part on hold |
+| FR-AI-09 | S | AI preflight design audit (headline length on mobile, tone consistency, leftover placeholders, claim-risk phra | Planned |
 | FR-AI-10 | S | Image suggestions from licensed/royalty-free sources or generated images; provenance + licence stored per asse | Planned |
 | FR-AI-11 | M | Usage dashboard for freelancers (per project, per action) and admin cost dashboard (cost vs. revenue per works | Planned |
-| FR-SEO-04 | S | Google Business Profile / Maps links, NAP (name-address-phone) consistency check. | Partly built, approved (P4 S9; PHASE_4_S9_SITE_CHECKS.md); Business Profile link open (DG-57) |
+| FR-SEO-04 | S | Google Business Profile / Maps links, NAP (name-address-phone) consistency check. | Planned |
 | FR-ADM-04 | M | AI cost/margin dashboard, job failures, queue depth. | Planned |
 | NFR-PERF-05 | M | AI first streamed feedback: ≤ 3 s; patch ready p95 ≤ 25 s (heavy) | Planned |
 | NFR-COST-01 | M | Unit economics: Track cost per active site/month (hosting + AI + email + storage); admin dashboard; alerting o | Planned |
