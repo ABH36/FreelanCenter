@@ -125,7 +125,13 @@ describe('tenant tables follow the SRS 5.3 structure', () => {
         ORDER BY c.relname`,
       [TABLE_NAMES],
     );
-    expect(rows.map((r) => r.name)).toEqual(['ai_credit_ledger', 'ai_jobs', 'domains', 'review_approvals']);
+    expect(rows.map((r) => r.name)).toEqual([
+      'ai_credit_ledger',
+      'ai_jobs',
+      'ai_queue',
+      'domains',
+      'review_approvals',
+    ]);
   });
 });
 

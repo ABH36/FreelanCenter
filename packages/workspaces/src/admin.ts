@@ -241,6 +241,11 @@ export function createAdminService(deps: AdminServiceDeps) {
       };
     },
 
+    /** P4 S3 (FR-AI-05): what runs and waits now, and whether a model has a pause. */
+    async aiActivity(p: AdminPrincipal) {
+      return db.aiActivity(p).catch(translate);
+    },
+
     /** P4 S2: turns AI on or off for the platform and sets the monthly cap, with a reason (audited). */
     async setAiSettings(
       p: AdminPrincipal,

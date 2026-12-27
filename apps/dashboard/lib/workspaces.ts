@@ -36,6 +36,7 @@ import {
   type WorkspaceService,
   createAiReconciler,
   createAiService,
+  createAiUserLimiter,
   createAssetService,
   createAuditService,
   createBuilderService,
@@ -110,10 +111,11 @@ function build(): WorkspaceRuntime {
   // S7: the same Upstash database apps/sites reads (Mumbai); required on deployments, optional locally. Built on
   // first use, so a missing variable fails the invalidation job (dead letter, owner-visible), not every page.
   let hostCache: KeyValueStore | null | undefined;
+  const sharedStore = () =>
+    hostCache === undefined ? (hostCache = createKeyValueStore(loadKeyValueConfig())) : hostCache;
   const hostCacheInvalidation = createHostCacheInvalidationHandler({
     db,
-    cache: () =>
-      hostCache === undefined ? (hostCache = createKeyValueStore(loadKeyValueConfig())) : hostCache,
+    cache: sharedStore,
     logger,
   });
   // The sweep needs the emitter and the emitter's transport needs the sweep: bind it late.
@@ -196,7 +198,11 @@ function build(): WorkspaceRuntime {
     review: instrument(logger, 'review', createReviewService({ db, logger })),
     notifications: instrument(logger, 'notifications', notifications),
     audit: instrument(logger, 'audit', audit),
-    ai: instrument(logger, 'ai', createAiService({ db, logger })),
+    ai: instrument(
+      logger,
+      'ai',
+      createAiService({ db, logger, limiter: createAiUserLimiter(sharedStore, logger) }),
+    ),
     jobs,
     outbox,
     ready,

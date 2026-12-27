@@ -36,8 +36,10 @@ export type FailureCode =
   | 'cancelled'
   | 'rate-limited'
   | 'provider-unavailable'
-  /** Our key, balance or request is wrong: retrying cannot help, an operator must look. */
-  | 'provider-rejected';
+  /** Our key or balance is refused: nobody's request can work until an operator looks. */
+  | 'provider-rejected'
+  /** The provider refuses this one request (too large, not accepted); others can still work. */
+  | 'request-rejected';
 
 export type ProposalOutcome =
   | { status: 'proposal'; operations: PatchOperation[]; config: SiteConfig; summary: string }
@@ -136,7 +138,9 @@ function classifyError(error: unknown): {
     if (statusCode === 429) return { code: 'rate-limited', unconfirmedCalls, retryAfterSeconds };
     if (statusCode === 408 || statusCode >= 500)
       return { code: 'provider-unavailable', unconfirmedCalls, retryAfterSeconds };
-    return { code: 'provider-rejected', unconfirmedCalls };
+    // 404: the model does not exist for our account.
+    const code = [401, 402, 403, 404].includes(statusCode) ? 'provider-rejected' : 'request-rejected';
+    return { code, unconfirmedCalls };
   }
   return { code: 'provider-unavailable', unconfirmedCalls };
 }

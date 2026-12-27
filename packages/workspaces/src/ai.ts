@@ -4,13 +4,18 @@
  * transaction settles the real cost. Every rule about money lives in the database functions of migration
  * p4_s2_ai_credits; prices and model ids come from there too, never from the browser.
  *
- * `runSiteEdit` returns a proposal and applies nothing. Rate limits (S3) and the screens (S5) come before any caller.
+ * FR-AI-05 (P4 S3, ADR-015): a request first takes a token of the member's bucket, then a place. app.ai_reserve gives the
+ * places (per workspace, for the platform, and none while the provider has a pause); until there is one, the request
+ * asks again every second for a short time and holds nothing.
+ *
+ * `runSiteEdit` returns a proposal and applies nothing. The screens and the route come with S4.
  */
 import type { AiModel, ProposalResult, ProposeInput } from '@platform/ai';
 import { can } from '@platform/auth/rbac';
 import type { TenantDatabase, Tx } from '@platform/db';
 import type { Logger } from '@platform/logger';
 import type { SiteConfig } from '@platform/schema';
+import type { AiUserLimiter } from './ai-limits';
 import { WorkspaceError, type WorkspaceErrorCode, translate } from './errors';
 import { createScopedRunner, memberActor, requireId } from './scoped';
 
@@ -20,6 +25,8 @@ const MILLICREDITS_PER_USD = 100_000;
 /** The most one request can hold (`c_maximum` in app.ai_reserve). */
 export const AI_MAX_RESERVATION = 30_000;
 const HISTORY_SIZE = 20;
+/** Must stay well under the 5 seconds after which app.ai_reserve forgets a waiting request. */
+const QUEUE_POLL_MS = 1_000;
 
 export type AiJobStatus = 'reserved' | 'succeeded' | 'failed' | 'expired';
 
@@ -60,6 +67,8 @@ export interface AiServiceDeps {
   logger?: Logger;
   /** The provider's model for an id; null while no key is configured. */
   model?: (modelId: string) => AiModel | null;
+  /** The limit per member (FR-AI-05). */
+  limiter: AiUserLimiter;
 }
 
 const REFUSALS: Record<string, WorkspaceErrorCode> = {
@@ -71,6 +80,9 @@ const REFUSALS: Record<string, WorkspaceErrorCode> = {
   archived: 'ARCHIVED',
   insufficient: 'AI_NO_CREDITS',
   platform_limit: 'AI_PLATFORM_LIMIT',
+  wait: 'AI_BUSY',
+  cooling_down: 'AI_COOLING_DOWN',
+  failure_limit: 'AI_FAILURE_LIMIT',
 };
 
 const credits = (millicredits: bigint | number) => Number(millicredits) / MILLICREDITS_PER_CREDIT;
@@ -116,15 +128,14 @@ export function createAiService(deps: AiServiceDeps) {
    * Three tries, then the nightly check closes the job. The member keeps the answer either way; in the second case the
    * workspace is not charged and the platform counts the highest possible cost.
    */
-  async function settle(run: (tx: Tx) => Promise<unknown>, transact: TenantTransaction, jobId: string) {
+  async function settle<T>(run: (tx: Tx) => Promise<T>, transact: TenantTransaction, jobId: string) {
     for (let attempt = 1; ; attempt++) {
       try {
-        await transact(run);
-        return;
+        return await transact(run);
       } catch (error) {
         if (attempt === 3) {
           logger?.error('ai.settle_failed', error, { jobId });
-          return;
+          return undefined;
         }
         await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
       }
@@ -206,26 +217,49 @@ export function createAiService(deps: AiServiceDeps) {
         throw new WorkspaceError('INVALID_INPUT', {
           request: `Write what to change, in at most ${ai.MAX_REQUEST_CHARS} characters.`,
         });
-      const route = ai.routeTask('site-edit', await transact(loadSettings));
+      const { settings, limits } = await transact(async (tx) => {
+        const [row] = await tx.$queryRaw<Array<{ user_per_minute: number; queue_wait_seconds: number }>>`
+          SELECT user_per_minute, queue_wait_seconds FROM app.ai_request_limits()`;
+        if (!row) throw new Error('the AI settings row is missing');
+        return { settings: await loadSettings(tx), limits: row };
+      });
+      const route = ai.routeTask('site-edit', settings);
       const model = deps.model?.(route.modelId) ?? null;
       if (!model) throw new WorkspaceError('AI_DISABLED');
       const engineInput = { route, site: input.site, request, scope: input.scope ?? null };
       const minimum = Math.ceil(ai.firstCallMaxCostUsd(engineInput) * MILLICREDITS_PER_USD);
       if (minimum > AI_MAX_RESERVATION) throw new WorkspaceError('AI_SITE_TOO_LARGE');
 
-      const [reservation] = await transact(
-        (tx) => tx.$queryRaw<Array<{ outcome: string; job_id: string | null; reserved: number }>>`
-          SELECT outcome, job_id, reserved
+      const pause = await deps.limiter.take(actorUserId, limits.user_per_minute);
+      if (pause > 0) throw new WorkspaceError('AI_RATE_LIMITED', {}, pause);
+
+      const reserve = async () => {
+        const [row] = await transact(
+          (tx) => tx.$queryRaw<
+            Array<{ outcome: string; job_id: string | null; reserved: number; retry_after: number | null }>
+          >`
+          SELECT outcome, job_id, reserved, retry_after
             FROM app.ai_reserve(${projectId}::uuid, ${requestId}::uuid, 'site-edit', ${route.modelId},
                                 ${ai.SITE_EDIT_PROMPT.id}, ${ai.SITE_EDIT_PROMPT.version}::int, ${minimum}::int)`,
-      ).catch(translate);
+        ).catch(translate);
+        return row;
+      };
+      const giveUpAt = Date.now() + limits.queue_wait_seconds * 1_000;
+      let reservation = await reserve();
+      while (reservation?.outcome === 'wait' && Date.now() + QUEUE_POLL_MS <= giveUpAt) {
+        await new Promise((resolve) => setTimeout(resolve, QUEUE_POLL_MS));
+        // Nothing is held yet: a member who left just loses the place in the line.
+        input.signal?.throwIfAborted();
+        reservation = await reserve();
+      }
       const jobId = reservation?.job_id;
       if (!reservation || !jobId || reservation.outcome !== 'reserved') {
         const code = REFUSALS[reservation?.outcome ?? ''];
         if (!code) throw new Error('unexpected answer from app.ai_reserve');
         if (code === 'AI_PLATFORM_LIMIT')
           logger?.warn('ai.platform_limit', { workspaceId: scope.workspaceId });
-        throw new WorkspaceError(code);
+        if (code === 'AI_FAILURE_LIMIT') logger?.warn('ai.failure_limit', { workspaceId: scope.workspaceId });
+        throw new WorkspaceError(code, {}, reservation?.retry_after ?? undefined);
       }
 
       const maxCostUsd = reservation.reserved / MILLICREDITS_PER_USD;
@@ -249,14 +283,22 @@ export function createAiService(deps: AiServiceDeps) {
         throw error;
       }
       const failure = result.status === 'failed' ? result.code : null;
-      await settle(
-        (tx) => tx.$queryRaw`
-          SELECT changed FROM app.ai_settle(${jobId}::uuid, ${failure}, ${micros(result.costUsd)}::bigint,
+      const retryAfter = result.status === 'failed' ? (result.retryAfterSeconds ?? null) : null;
+      const [settled] =
+        (await settle(
+          (tx) => tx.$queryRaw<Array<{ paused: boolean }>>`
+          SELECT paused FROM app.ai_settle(${jobId}::uuid, ${failure}, ${micros(result.costUsd)}::bigint,
             ${micros(result.unconfirmedCostUsd)}::bigint, ${result.usage.input}::int, ${result.usage.cacheWrite}::int,
-            ${result.usage.cacheRead}::int, ${result.usage.output}::int, ${result.attempts.length}::int)`,
-        transact,
-        jobId,
-      );
+            ${result.usage.cacheRead}::int, ${result.usage.output}::int, ${result.attempts.length}::int,
+            ${retryAfter}::int)`,
+          transact,
+          jobId,
+        )) ?? [];
+      if (settled?.paused)
+        logger?.error('ai.provider_paused', new Error('The AI provider keeps failing; AI has a pause'), {
+          modelId: route.modelId,
+          failure,
+        });
       logger?.info('ai.request.settled', {
         workspaceId: scope.workspaceId,
         jobId,

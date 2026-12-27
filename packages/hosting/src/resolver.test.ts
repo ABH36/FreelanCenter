@@ -188,6 +188,7 @@ describe('createHostResolver', () => {
       del: async () => {
         throw new Error('cache down');
       },
+      takeToken: async () => 0,
       incr: async () => {
         throw new Error('cache down');
       },

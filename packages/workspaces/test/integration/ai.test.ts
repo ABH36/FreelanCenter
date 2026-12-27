@@ -9,41 +9,16 @@ import pg from 'pg';
 import { createAiProvider } from '@platform/ai';
 import { LOCAL_DATABASE_URLS, enableAi } from '@platform/db/testing';
 import type { Logger } from '@platform/logger';
-import type { SiteConfig } from '@platform/schema';
-import { createAiService } from '../../src/ai';
+import { createAiService as createService, type AiServiceDeps } from '../../src/ai';
+import { createAiUserLimiter } from '../../src/ai-limits';
 import { createAiReconciler } from '../../src/ai-reconcile';
 import { WorkspaceError } from '../../src/errors';
+import { site } from '../ai-site';
 import { closeAll, db, projects, unique, workspaceWith } from '../harness';
 
-const site = {
-  schemaVersion: '1.0',
-  business: {
-    name: 'Gupta Sweets',
-    category: 'generic',
-    phone: '+919800000000',
-    address: { line1: '1 Main Road', city: 'Indore', state: 'MP', postalCode: '452001', country: 'IN' },
-  },
-  theme: {
-    colors: {
-      primary: '#E11D2E',
-      secondary: '#111827',
-      accent: '#FACC15',
-      background: '#0B0B0F',
-      surface: '#15151C',
-      text: '#F9FAFB',
-    },
-    typography: { heading: 'Poppins', body: 'Inter', scale: 'comfortable' },
-    radius: 'lg',
-    spacing: 'regular',
-    buttons: { style: 'solid', shape: 'pill', hover: 'lift' },
-    motion: { preset: 'subtle', reducedMotionRespected: true },
-  },
-  pages: [{ id: 'home', path: '/', title: 'Home', sections: [] }],
-  navigation: { items: [{ label: 'Home', target: '/' }] },
-  footer: { variant: 'simple', showPlatformBadge: true, floatingAction: 'none' },
-  integrations: { analyticsId: null, metaPixelId: null, chatbot: { enabled: false } },
-} as unknown as SiteConfig;
-
+/** Every service of this suite, with the member limit in memory. */
+const createAiService = (deps: Omit<AiServiceDeps, 'limiter'>) =>
+  createService({ limiter: createAiUserLimiter(() => null), ...deps });
 const migrator = new pg.Pool({ connectionString: LOCAL_DATABASE_URLS.migrator, max: 1 });
 const NO_CHANGE = JSON.stringify({
   summary: 'Nothing to do',
@@ -160,7 +135,7 @@ describe('one request', () => {
     const { ws, input } = await setup();
     const { ai } = aiWith({ status: 400 });
     const { result } = await ai.runSiteEdit(ws.owner.id, input());
-    expect(result).toMatchObject({ status: 'failed', code: 'provider-rejected' });
+    expect(result).toMatchObject({ status: 'failed', code: 'request-rejected' });
     expect(await ai.credits(ws.owner.id, ws.id)).toMatchObject({
       monthly: 200,
       held: 0,

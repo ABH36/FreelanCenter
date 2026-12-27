@@ -189,6 +189,7 @@ describe('reserve and settle', () => {
       changed: true,
       job_status: 'succeeded',
       charged: 5_001,
+      paused: false,
     });
     expect(await balance()).toEqual({ monthly: 200 * CREDIT - 5_001, topup: 0, held: 0 });
     const after = await month();
@@ -299,10 +300,17 @@ describe('a request that never settles', () => {
     expect((await balance())!.held).toBe(60 * CREDIT);
     expect((await month()).spent - before.spent).toBe(300_000);
     // The late answer of the lost request changes nothing.
-    expect(await settle(lost.job_id!)).toEqual({ changed: false, job_status: 'expired', charged: 0 });
+    expect(await settle(lost.job_id!)).toEqual({
+      changed: false,
+      job_status: 'expired',
+      charged: 0,
+      paused: false,
+    });
   });
 
   it('is closed by the nightly check, which then finds every record in order', async () => {
+    // It closes the 100 oldest per night; other suites leave open requests in this database.
+    while ((await reconcile()).expired > 0);
     const lost = await reserve();
     await age(lost.job_id!, 20);
     const result = await reconcile();

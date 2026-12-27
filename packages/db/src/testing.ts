@@ -111,8 +111,8 @@ export const LOCAL_ASSET_STORAGE = {
 } as const;
 
 /**
- * P4 S2 fixture: switches AI on in the local database, with the highest cap, so suites that share the database can
- * reserve credits. AI starts off; a test about the switch or the cap changes it in a transaction it rolls back.
+ * P4 S2 fixture: switches AI on in the local database, with the highest cap and limits (P4 S3), so suites that share
+ * the database can reserve credits. AI starts off; a test about the switch, the cap or a limit sets it back.
  */
 export async function enableAi(migrator: {
   connect(): Promise<Queryable & { release(): void }>;
@@ -122,7 +122,8 @@ export async function enableAi(migrator: {
     await client.query('BEGIN');
     await client.query('SET LOCAL ROLE svc_definer');
     await client.query(
-      'UPDATE app.ai_settings SET enabled = true, monthly_cap_micros = 1000000000 WHERE NOT enabled OR monthly_cap_micros <> 1000000000',
+      `UPDATE app.ai_settings SET enabled = true, monthly_cap_micros = 1000000000, max_running = 1000,
+              max_running_per_workspace = 1000, daily_failure_micros = 1000000000`,
     );
     await client.query('COMMIT');
   } finally {

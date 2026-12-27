@@ -1393,6 +1393,9 @@ test('a platform admin adds AI credits and changes the AI cap; the workspace and
   await expect(a.page.getByText('AI credits added').first()).toBeVisible();
 
   await b.page.goto('/admin/ai');
+  await expect(b.page.getByTestId('ai-activity')).toContainText(
+    /Running.*places.*Waiting.*claude-sonnet-5-6/,
+  );
   const cap = b.page.getByLabel('Monthly cap in US dollars');
   const before = await cap.inputValue();
   for (const value of [before === '999' ? '998' : '999', before]) {

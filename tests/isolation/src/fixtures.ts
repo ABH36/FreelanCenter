@@ -72,6 +72,16 @@ export function factoryContext(
       return db.withTenant(scope, fn);
     },
     visitor: async (sql, params) => (await visitorRole().query(sql, params)).rows,
+    definer: async (sql, params) => {
+      const migrator = new pg.Client({ connectionString: urls.migrator });
+      await migrator.connect();
+      try {
+        await migrator.query('SET ROLE svc_definer');
+        return (await migrator.query(sql, params)).rows;
+      } finally {
+        await migrator.end();
+      }
+    },
   };
 }
 

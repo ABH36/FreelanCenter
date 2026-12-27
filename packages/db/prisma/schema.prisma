@@ -296,6 +296,7 @@ model Workspace {
   assets                Asset[]
   aiJobs                AiJob[]
   aiCreditLedger        AiCreditEntry[]
+  aiQueue               AiQueueEntry[]
 
   @@map("workspaces")
   @@schema("app")
@@ -1062,6 +1063,7 @@ model AiJob {
   @@unique([workspaceId, idempotencyKey])
   @@index([workspaceId, projectId])
   @@index([status, createdAt])
+  @@index([workspaceId, createdAt])
   @@map("ai_jobs")
   @@schema("app")
 }
@@ -1088,14 +1090,47 @@ model AiCreditEntry {
   @@schema("app")
 }
 
-/// One row: the platform switch, the monthly cap and the monthly grant.
+/// P4 S3 (FR-AI-05): an AI request waiting for a place. It counts while its process keeps asking (seen_at).
+model AiQueueEntry {
+  id          String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  requestKey  String    @map("request_key") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  seenAt      DateTime  @default(now()) @map("seen_at") @db.Timestamptz(6)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, requestKey])
+  @@map("ai_queue")
+  @@schema("app")
+}
+
+/// P4 S3 (FR-AI-05): the pause of a model after repeated provider failures.
+model AiBreaker {
+  modelId    String    @id @map("model_id")
+  failures   Int       @default(0)
+  trips      Int       @default(0)
+  openUntil  DateTime? @map("open_until") @db.Timestamptz(6)
+  probeJobId String?   @map("probe_job_id") @db.Uuid
+  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("ai_breakers")
+  @@schema("app")
+}
+
+/// One row: the platform switch, the monthly cap, the monthly grant and the limits.
 model AiSettings {
-  id               Boolean  @id @default(true)
-  enabled          Boolean  @default(false)
-  monthlyCapMicros BigInt   @default(25000000) @map("monthly_cap_micros")
-  monthlyGrant     Int      @default(200000) @map("monthly_grant")
-  updatedBy        String?  @map("updated_by") @db.Uuid
-  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  id                     Boolean  @id @default(true)
+  enabled                Boolean  @default(false)
+  monthlyCapMicros       BigInt   @default(25000000) @map("monthly_cap_micros")
+  monthlyGrant           Int      @default(200000) @map("monthly_grant")
+  /// P4 S3 (FR-AI-05): the limits.
+  userPerMinute          Int      @default(5) @map("user_per_minute")
+  maxRunning             Int      @default(10) @map("max_running")
+  maxRunningPerWorkspace Int      @default(3) @map("max_running_per_workspace")
+  queueWaitSeconds       Int      @default(20) @map("queue_wait_seconds")
+  dailyFailureMicros     BigInt   @default(2000000) @map("daily_failure_micros")
+  updatedBy              String?  @map("updated_by") @db.Uuid
+  updatedAt              DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   @@map("ai_settings")
   @@schema("app")

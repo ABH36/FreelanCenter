@@ -524,6 +524,7 @@ describe('helpers', () => {
       get: async () => null,
       set: async () => undefined,
       del: async () => 0,
+      takeToken: async () => 0,
       incr: async () => {
         if (!up) throw new Error('down');
         return ++store;

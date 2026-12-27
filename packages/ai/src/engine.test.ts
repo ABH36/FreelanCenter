@@ -241,9 +241,12 @@ describe('policy', () => {
 
 describe('failures', () => {
   it.each([
-    [400, 'provider-rejected', 1],
+    [400, 'request-rejected', 1],
     [401, 'provider-rejected', 1],
-    [413, 'provider-rejected', 1],
+    [402, 'provider-rejected', 1],
+    [403, 'provider-rejected', 1],
+    [404, 'provider-rejected', 1],
+    [413, 'request-rejected', 1],
   ])('HTTP %i → %s, free of charge', async (status, code, calls) => {
     const { result, requests } = run([{ status }]);
     const r = await result;
