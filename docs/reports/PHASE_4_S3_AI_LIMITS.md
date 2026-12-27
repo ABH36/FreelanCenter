@@ -1,6 +1,6 @@
 # Phase 4, slice S3: limits, queue and circuit breaker for AI
 
-**Status:** approved by the Owner 2026-12-27; live migration applied; not merged yet. **Date:** 2026-12-27 · **Requirement:** FR-AI-05 · **Migration:** `20261227120000_p4_s3_ai_limits` · **Decision record:** ADR-015 (accepted 2026-12-27) · **Plan:** `docs/governance/PHASE_4_PLAN.md`
+**Status:** approved by the Owner 2026-12-27; live migration applied; merged and deployed 2026-12-27 (PR #143); production check passed the same day. **Date:** 2026-12-27 · **Requirement:** FR-AI-05 · **Migration:** `20261227120000_p4_s3_ai_limits` · **Decision record:** ADR-015 (accepted 2026-12-27) · **Plan:** `docs/governance/PHASE_4_PLAN.md`
 
 **No real model has been called and nothing was spent.** AI stays off on production, and members still have no screen to start a request (S4).
 
@@ -71,7 +71,7 @@ Not run locally: template quality (this slice changes no template or renderer); 
 ## 6. Before and after the merge
 
 1. **Before the merge:** the live migration, with the Owner's OK. Done 2026-12-27.
-2. After the deploy: production check of the admin page "AI". No Inngest change in this slice.
+2. **After the deploy: production check passed on 2026-12-27, all 9 steps.** Panel "Now": 0 of 10 places running, 0 waiting, both models working; AI off and $0.00 spent; credits unchanged (200 and 10 extra); editor, templates and the public sites app load without errors. The limits themselves cannot be seen on production while AI is off; the tests in section 4 cover them. No Inngest change in this slice.
 
 ## 7. Rollback
 

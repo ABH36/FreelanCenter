@@ -13,7 +13,7 @@ One pull request each, in this order. Each slice follows the Owner's steps: plan
 | S0    | Live test of the real models                         | DG-07, ADR-008      | No        | Offline half built; live half **on hold** (section 3)                      |
 | S1    | AI engine: router, prompts, validation, repair       | FR-AI-01, 03, 06    | No        | Built with a stubbed model; merged and deployed 2026-12-26 (PR #141)       |
 | S2    | Credit ledger, AI jobs, model table, platform limits | FR-AI-04            | Yes       | Built with a stubbed model; merged and deployed 2026-12-27 (PR #142)       |
-| S3    | Rate limits, queue, circuit breaker                  | FR-AI-05            | Yes       | Approved 2026-12-27; live migration applied; merge open                    |
+| S3    | Rate limits, queue, circuit breaker                  | FR-AI-05            | Yes       | Built with a stubbed model; merged and deployed 2026-12-27 (PR #143)       |
 | S4    | Prompt panel, diff, Accept and Reject                | FR-AI-01            | No        | **On hold**: needs S0 live and the production key                          |
 | S5    | Copy in English, Hindi and Hinglish; category fix    | FR-AI-02, DG-49     | No        | **On hold**: needs S4. The category fix needs no AI and can be taken alone |
 | S6    | Autopilot SEO after publish                          | FR-AI-07            | Yes       | **On hold**: needs S4                                                      |

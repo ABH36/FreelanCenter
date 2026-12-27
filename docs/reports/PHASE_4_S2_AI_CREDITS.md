@@ -1,6 +1,6 @@
 # Phase 4, slice S2: AI credits
 
-**Status:** approved by the Owner on 2026-12-27; live migration applied; merged and deployed on 2026-12-27 (PR #142). The production check is open. **Date:** 2026-12-26 · **Requirements:** FR-AI-04 (ledger, grants, top-ups, blocking), FR-AI-06 (models and prices as data) · **Migration:** `20261226180000_p4_s2_ai_credits` (additive) · **Plan:** `docs/governance/PHASE_4_PLAN.md`
+**Status:** approved by the Owner on 2026-12-27; live migration applied; merged and deployed on 2026-12-27 (PR #142); production check passed on 2026-12-27. **Date:** 2026-12-26 · **Requirements:** FR-AI-04 (ledger, grants, top-ups, blocking), FR-AI-06 (models and prices as data) · **Migration:** `20261226180000_p4_s2_ai_credits` (additive) · **Plan:** `docs/governance/PHASE_4_PLAN.md`
 
 **No real model has been called and nothing was spent.** AI stays off on production: the platform switch starts off and no provider key exists (DG-50). Members see their credits but cannot start an AI request yet; that screen is S4.
 
@@ -61,8 +61,13 @@ What the credit tests cover: hold, charge, refund and rounding; monthly before e
 ## 5. Before and after the merge
 
 1. **Before the merge: done on 2026-12-27** with the Owner's OK. The live migration was the only pending one and only adds tables and functions. Afterwards: no schema drift, database verification 57 of 57, live read-only tests 6 passed and 1 skipped, both production health checks 200.
-2. **After the deploy:** resync the Inngest app `platform-dashboard` once, so it learns the new nightly function (8 functions instead of 7, failure handlers included).
-3. Production check through the browser: credits visible, top-up works, both audit logs show it.
+2. **After the deploy: done on 2026-12-27.** The Inngest app `platform-dashboard` was resynced once: 8 functions instead of 7, with `ai.credits.reconcile.v1` at 21:30 UTC.
+3. **Production check through the browser: passed on 2026-12-27, all 11 steps.** AI off, $0.00 of $25.00 spent, 200 credits; one top-up of 10 credits; 210 credits available; the top-up in the platform and the workspace audit log.
+
+Findings of the check:
+
+- The workspace audit log shows when a platform admin looked at its AI credits. This is intended: every admin view of a workspace is recorded there. The entry had no proper name ("Admin ai credits viewed"); it now reads "AI credits viewed".
+- The page "AI credits" took 7.1 seconds at the first opening. In the check of S3 on the same day it took 1.3 to 2.8 seconds, so nothing was changed.
 
 ## 6. Rollback
 
