@@ -11,14 +11,18 @@ export const TASK_LABEL: Record<string, string> = {
 };
 export const taskLabel = (task: string) => TASK_LABEL[task] ?? task;
 
+/** en-US: the Indian and British short names are three letters, except "Sept". */
 const monthLabel = (month: string) =>
-  new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
+  new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
     new Date(`${month}-01`),
   );
 
 export const count = (n: number) => n.toLocaleString('en-IN');
 
-/** The months to choose from, newest first; the newest has no parameter, so its link never goes stale. */
+/**
+ * The months to choose from, newest first; the newest has no parameter, so its link never goes stale. The page keeps its
+ * place: the figures are below the first screen.
+ */
 export function MonthNav({ months, current, path }: { months: string[]; current: string; path: string }) {
   return (
     <nav aria-label="Month" className="flex flex-wrap gap-1 text-sm">
@@ -26,6 +30,7 @@ export function MonthNav({ months, current, path }: { months: string[]; current:
         <Link
           key={m}
           href={i === 0 ? path : `${path}?month=${m}`}
+          scroll={false}
           aria-current={m === current ? 'page' : undefined}
           className={`rounded-md px-3 py-1.5 ${m === current ? 'bg-slate-900 text-white' : 'hover:bg-slate-100'}`}
         >
