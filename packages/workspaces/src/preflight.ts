@@ -22,6 +22,7 @@
  *   seo                 a page has no search title or description                               warning
  *   mobile-overflow     a word too long to wrap on a phone screen                                warning
  *   empty-page          the home page shows no section                                           warning
+ *   category            the project and the site name different business categories (DG-49)        warning
  *   P4 S9 (site-checks.ts; FR-SEO-04, FR-AI-09)                                               warning
  *                       other-phone, other-name, other-address, business-details,
  *                       headline-length, claim-risk, and more of placeholder-text
@@ -29,6 +30,7 @@
  */
 import { SAMPLE_TEXTS, findDemoSeo, parseSiteConfig, sampleSection } from '@platform/schema';
 import { brandTexts, findBrandName } from './brands';
+import { siteCategory, siteCategoryLabel } from './categories';
 import { type SiteCheckRule, checkSite } from './site-checks';
 import { contrastChecks } from '@platform/ui/color';
 
@@ -49,6 +51,7 @@ export type PreflightRule =
   | 'seo'
   | 'mobile-overflow'
   | 'empty-page'
+  | 'category'
   | SiteCheckRule;
 
 export interface PreflightCheck {
@@ -128,6 +131,8 @@ export function runPreflight(input: {
   kind: PublishKind;
   /** The catalogue template the draft started from, to recognise its demo contact details. */
   template?: unknown;
+  /** DG-49: the category on the project's page; the site has its own in Business details. */
+  projectCategory?: string | null;
   /** P3 S10b: the project's platform addresses, for the brand-name check. */
   hostnames?: readonly string[];
   /** P3 S10c: the platform's brand-name review of this project ('cleared' lets the name through). */
@@ -160,6 +165,17 @@ export function runPreflight(input: {
       rule: 'brand-name',
       level: strict,
       message: `The business name or web address uses "${brand.toUpperCase()}", the name of a bank, payment or government service. ${BRAND_REVIEW_TEXT[review]}`,
+      where: 'Business details',
+    });
+  }
+
+  // ---- DG-49: Google's structured data and the WhatsApp greeting follow the site's category, not the project's
+  const expected = siteCategory(input.projectCategory);
+  if (expected && expected !== config.business.category) {
+    add({
+      rule: 'category',
+      level: 'warning',
+      message: `The site is set to "${siteCategoryLabel(config.business.category)}", but the project is "${siteCategoryLabel(expected)}". Google and the WhatsApp greeting use the site's category. Correct it in Business details, or change the project's category on its page.`,
       where: 'Business details',
     });
   }

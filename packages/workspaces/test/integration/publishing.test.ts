@@ -191,6 +191,30 @@ describe('preflight (FR-PUB-04)', () => {
   });
 });
 
+describe('category (DG-49)', () => {
+  it('the checks warn once the project and the site name different categories, and Staging still publishes', async () => {
+    const { ws, editor, projectId, at } = await project();
+    const warned = async () =>
+      (await publishing.preflight(editor, at({ kind: 'staging' }))).checks.filter(
+        (c) => c.rule === 'category',
+      );
+    expect(await warned()).toEqual([]);
+    const { config } = await builder.getDraft(editor, ws.id, projectId);
+    await projects.updateProject(ws.owner.id, { ...at({}), name: config.business.name, category: 'salon' });
+    expect(await warned()).toMatchObject([{ level: 'warning', where: 'Business details' }]);
+    await expect(
+      publishing.publish(editor, at({ kind: 'staging', expectedRevision: 1, publishKey: uuidv7() })),
+    ).resolves.toMatchObject({ kind: 'staging' });
+    await builder.applyChange(editor, {
+      ...at({}),
+      expectedRevision: 1,
+      changeId: uuidv7(),
+      operations: [{ op: 'updateBusiness', value: { category: 'salon' } }],
+    });
+    expect(await warned()).toEqual([]);
+  });
+});
+
 describe('name, address and phone (P4 S9, FR-SEO-04)', () => {
   it('another number in the texts warns and does not hold Live; a WhatsApp number that is missing does', async () => {
     const { ws, editor, projectId, at, setPhone } = await project();

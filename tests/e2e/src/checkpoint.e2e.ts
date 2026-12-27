@@ -1352,6 +1352,46 @@ test('a bank name holds Live until the platform team reviews it; "Send for revie
   await expect(status).toHaveText('All changes saved', { timeout: 30_000 });
 });
 
+// DG-49: a wedding project was never offered the wedding template first (two spellings of the category), and a site
+// took the category of the template it started from.
+test('the template for the project’s category is recommended, and the site keeps that category', async () => {
+  test.setTimeout(120_000);
+  const page = a.page;
+  await page.goto(`/w/${a.slug}/projects/new`);
+  await page.getByLabel('Business name').fill(`Shaadi ${run}`);
+  await page.getByLabel('Category').selectOption('wedding_event');
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await page.waitForURL(/\/projects\/[0-9a-f-]{36}$/);
+  await page.getByRole('link', { name: 'Edit site' }).click();
+  await expect(page.getByRole('heading', { name: 'Choose a template' })).toBeVisible();
+  const cards = page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: /^Start with / }) });
+  await expect(cards.first()).toContainText('Wedding Royal');
+  await expect(cards.filter({ hasText: 'Recommended for this project' })).toHaveCount(1);
+  await expect(cards.first()).toContainText('Recommended for this project');
+
+  // Another template may still be chosen; the site stays a wedding business.
+  await page.getByRole('button', { name: 'Start with Gym Bold' }).click();
+  await page.waitForURL(/\/editor$/);
+  const category = page.getByRole('combobox', { name: 'Category' });
+  await expect(category).toBeEnabled({ timeout: 30_000 });
+  await expect(category).toHaveValue('wedding-event');
+
+  const nav = page.getByRole('navigation', { name: 'Site parts' });
+  const checks = page.getByRole('list', { name: 'Checks' });
+  const mismatch = checks.getByText(/The site is set to "Gym", but the project is "Wedding \/ event"/);
+  await nav.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(checks).toBeVisible({ timeout: 30_000 });
+  await expect(mismatch).toHaveCount(0);
+  await nav.getByRole('button', { name: 'Business details' }).click();
+  await expect(category).toBeEnabled({ timeout: 30_000 });
+  await category.selectOption('gym');
+  await expect(page.getByTestId('save-status')).toHaveText('All changes saved', { timeout: 30_000 });
+  await nav.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(mismatch).toBeVisible({ timeout: 30_000 });
+});
+
 test('the dashboard pages pass axe (WCAG 2.1 A and AA)', async () => {
   // Eleven pages on a development server that compiles each on first use (P3 S3 added the editor).
   test.setTimeout(300_000);

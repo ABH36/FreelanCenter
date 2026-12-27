@@ -150,6 +150,40 @@ describe('createDraftFromTemplate (FR-PRJ-01)', () => {
     ).toBe('DRAFT_EXISTS');
   });
 
+  it('DG-49: the site takes the category of the project, in the spelling of the site; without one, the template’s', async () => {
+    const ws = await workspaceWith(['editor']);
+    const editor = ws.members.editor!.id;
+    const start = async (category: string | undefined) => {
+      const { id: projectId } = await projects.createProject(ws.owner.id, {
+        workspaceId: ws.id,
+        requestKey: uuidv7(),
+        name: `Category ${category ?? 'none'}`,
+        ...(category ? { category } : {}),
+      });
+      await builder.createDraftFromTemplate(editor, { workspaceId: ws.id, projectId, templateId });
+      return { projectId, config: (await builder.getDraft(editor, ws.id, projectId)).config };
+    };
+    const salon = await start('salon');
+    expect(salon.config.business).toMatchObject({ name: 'Category salon', category: 'salon' });
+    expect((await start('wedding_event')).config.business).toMatchObject({
+      name: 'Category wedding_event',
+      category: 'wedding-event',
+    });
+    expect((await start('real_estate')).config.business.category).toBe('real-estate');
+    expect((await start('generic')).config.business.category).toBe('generic');
+    expect((await start(undefined)).config.business.category).toBe('gym');
+
+    // A later change on the project does not touch the site.
+    await projects.updateProject(ws.owner.id, {
+      workspaceId: ws.id,
+      projectId: salon.projectId,
+      name: 'Category salon',
+      category: 'clinic',
+    });
+    const after = await builder.getDraft(editor, ws.id, salon.projectId);
+    expect(after).toMatchObject({ revision: 1, config: { business: { category: 'salon' } } });
+  });
+
   it('viewers cannot start a draft; unknown templates and another workspace’s project are NOT_FOUND', async () => {
     const ws = await workspaceWith(['viewer']);
     const other = await workspaceWith();

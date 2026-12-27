@@ -22,6 +22,7 @@ import {
   patchSchema,
 } from '@platform/schema';
 import { z } from 'zod';
+import { siteCategory } from './categories';
 import { WorkspaceError } from './errors';
 import { type AuditEntry, createScopedRunner, parse, requireId } from './scoped';
 
@@ -180,11 +181,20 @@ function canonical(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** DG-48: the template's config with the project's name as the business name (a name the schema refuses is skipped). */
-function withBusinessName(config: unknown, name: string): unknown {
+/**
+ * The template's config with what the project says about the business: its name (DG-48; a name the schema refuses is
+ * skipped) and its category (DG-49), which decides the structured data for Google and the WhatsApp greeting. A project
+ * without a category keeps the template's. Only at the start: a later change on the project does not touch the site.
+ */
+function withProjectDetails(config: unknown, project: { name: string; category: string | null }): unknown {
+  const category = siteCategory(project.category);
   const named = parseSiteConfig({
     ...(config as Record<string, unknown>),
-    business: { ...((config as { business?: object }).business ?? {}), name: name.trim() },
+    business: {
+      ...((config as { business?: object }).business ?? {}),
+      name: project.name.trim(),
+      ...(category ? { category } : {}),
+    },
   });
   return named.ok ? named.config : config;
 }
@@ -267,7 +277,7 @@ export function createBuilderService(deps: BuilderServiceDeps) {
     const id = requireId(projectId);
     const project = await tx.project.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, status: true, templateId: true, name: true },
+      select: { id: true, status: true, templateId: true, name: true, category: true },
     });
     if (!project) throw new WorkspaceError('NOT_FOUND');
     return project;
@@ -430,7 +440,7 @@ export function createBuilderService(deps: BuilderServiceDeps) {
           if (!template) throw new WorkspaceError('NOT_FOUND');
           // DG-48 (usability test 2026-12-25): the site starts with the project's name as the business name, not the
           // template's sample business (the sample phone, WhatsApp and e-mail stay until replaced; preflight says so).
-          const parsed = parseSiteConfig(withBusinessName(template.config, project.name));
+          const parsed = parseSiteConfig(withProjectDetails(template.config, project));
           if (!parsed.ok) throw new Error(`catalogue template ${templateId} does not parse as a SiteConfig`);
           await tx.siteDraft.create({
             data: {
