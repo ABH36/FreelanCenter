@@ -1,10 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { AI_MAX_TOPUP } from '@platform/workspaces';
 import { Panel } from '@/components/ui';
 import { adminService, requireAdmin } from '@/lib/admin';
+import { credits } from '@/lib/credits';
 import { withRequestContext } from '@/lib/workspaces';
 import { when } from '../../admin-ui';
+import { CreditsForm } from './credits-form';
 import { StatusForm } from './status-form';
 
 export const metadata: Metadata = { title: 'Workspace · Admin' };
@@ -20,6 +24,7 @@ export default async function AdminWorkspacePage({ params }: { params: Promise<{
   // In a request context, so the audit row of the view carries its correlation id.
   const ws = await withRequestContext(() => service.getWorkspace(principal, id));
   if (!ws) notFound();
+  const ai = await withRequestContext(() => service.aiCredits(principal, id));
   const suspended = ws.status === 'suspended';
 
   return (
@@ -86,6 +91,19 @@ export default async function AdminWorkspacePage({ params }: { params: Promise<{
       >
         <StatusForm workspaceId={ws.id} to={suspended ? 'active' : 'suspended'} />
       </Panel>
+
+      {ai ? (
+        <Panel
+          title="AI credits"
+          description="Added credits stay until they are used, after the monthly ones. The workspace sees the amount; the reason goes to the audit log."
+        >
+          <p className="mb-4 text-sm" data-testid="admin-ai-credits">
+            {credits(ai.monthly)} left this month, {credits(ai.topup)} extra
+            {ai.held > 0 ? `, ${credits(ai.held)} held by running requests` : ''}.
+          </p>
+          <CreditsForm workspaceId={ws.id} requestId={randomUUID()} max={AI_MAX_TOPUP} />
+        </Panel>
+      ) : null}
 
       <Panel title="Projects" description="Status and public addresses only (at most 200, newest first).">
         {ws.projects.length === 0 ? (

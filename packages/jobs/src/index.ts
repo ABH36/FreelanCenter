@@ -17,6 +17,8 @@ export {
   type SiteHostsChanged,
 } from './events';
 export {
+  AI_RECONCILE_FUNCTION,
+  type AiCreditReconciler,
   APP_ID,
   type DeadLetter,
   HOST_CACHE_INVALIDATION_FUNCTION,
@@ -33,6 +35,7 @@ export {
   type OutboxSweeper,
   type RouteHandler,
   SERVE_PATH,
+  createAiReconcileFunction,
   createInlineJobs,
   createInngestClient,
   createInngestJobs,

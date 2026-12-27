@@ -109,3 +109,23 @@ export const LOCAL_ASSET_STORAGE = {
   publicBucket: 'assets',
   publicUrl: 'http://127.0.0.1:59090/assets',
 } as const;
+
+/**
+ * P4 S2 fixture: switches AI on in the local database, with the highest cap, so suites that share the database can
+ * reserve credits. AI starts off; a test about the switch or the cap changes it in a transaction it rolls back.
+ */
+export async function enableAi(migrator: {
+  connect(): Promise<Queryable & { release(): void }>;
+}): Promise<void> {
+  const client = await migrator.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE svc_definer');
+    await client.query(
+      'UPDATE app.ai_settings SET enabled = true, monthly_cap_micros = 1000000000 WHERE NOT enabled OR monthly_cap_micros <> 1000000000',
+    );
+    await client.query('COMMIT');
+  } finally {
+    client.release();
+  }
+}

@@ -16,6 +16,7 @@ import { createCaptureProvider, createMemoryStorage } from '@platform/providers'
 import {
   type WorkspaceService,
   WorkspaceError,
+  createAiService,
   createAssetService,
   createAuditService,
   createBuilderService,
@@ -76,6 +77,7 @@ const templates = createTemplateService({
 });
 let catalogTemplateId = '';
 const audit = createAuditService({ db });
+const ai = createAiService({ db });
 // P3 S3: the draft service behind the editor actions, and a catalogue template with a complete SiteConfig.
 const builder = createBuilderService({ db });
 // P3 S8a: client review; a client comment exists only through the visitor function (app_public).
@@ -298,6 +300,7 @@ const CALLS: Record<string, (actor: string, s: Selectors) => Promise<unknown>> =
   listMembers: (a, s) => service.listMembers(a, s.workspaceId),
   listInvitations: (a, s) => service.listInvitations(a, s.workspaceId),
   getOverview: (a, s) => service.getOverview(a, s.workspaceId),
+  aiCredits: (a, s) => ai.credits(a, s.workspaceId),
   // P1 S6
   createProject: (a, s) =>
     projects.createProject(a, {

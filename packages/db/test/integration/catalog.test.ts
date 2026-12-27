@@ -97,6 +97,8 @@ describe('row-level security coverage', () => {
   it('every tenant table (auto-discovered by workspace_id) has app_user policies that reference the context', async () => {
     const tables = await tenantTables(admin);
     expect(tables).toEqual([
+      'ai_credit_ledger',
+      'ai_jobs',
       'assets',
       'audit_logs',
       'change_sets',
@@ -277,7 +279,11 @@ describe('functions', () => {
     expect(rows.map((r) => r.proname).sort()).toEqual([
       'accept_invitation',
       'add_review_comment',
+      // P4 S2: AI credits (admin_*_ai_* and ai_*).
+      'admin_add_ai_credits',
       'admin_console_state',
+      'admin_get_ai_credits',
+      'admin_get_ai_settings',
       'admin_get_workspace',
       // P3 S10a: the abuse report queue.
       'admin_list_abuse_reports',
@@ -285,9 +291,15 @@ describe('functions', () => {
       'admin_list_users',
       'admin_list_workspaces',
       'admin_resolve_abuse_report',
+      'admin_set_ai_settings',
       'admin_set_workspace_status',
       'admin_step_up_begin',
       'admin_step_up_finish',
+      'ai_active_models',
+      'ai_credit_balance',
+      'ai_reconcile',
+      'ai_reserve',
+      'ai_settle',
       'allocate_platform_subdomain',
       'approve_review_version',
       // P3 S10b: publish-time checks for members.
@@ -359,6 +371,10 @@ describe('functions', () => {
       'admin_set_workspace_status',
       'admin_list_abuse_reports',
       'admin_resolve_abuse_report',
+      'admin_get_ai_settings',
+      'admin_set_ai_settings',
+      'admin_get_ai_credits',
+      'admin_add_ai_credits',
     ]) {
       expect(await executors(fn), fn).toEqual(['app_admin']);
     }
@@ -370,6 +386,12 @@ describe('functions', () => {
       'admin_audit',
       'mask_email',
       'admin_query_kind',
+      // P4 S2: the parts the AI credit functions share.
+      'ai_current_period',
+      'ai_lock_workspace',
+      'ai_available',
+      'ai_close_job',
+      'ai_expire_job',
     ]) {
       expect(await executors(fn), fn).toEqual([]);
     }
@@ -378,7 +400,11 @@ describe('functions', () => {
         WHERE n.nspname IN ('app', 'identity') AND has_function_privilege('app_admin', p.oid, 'EXECUTE')`,
     );
     expect(adminFns.every((r) => String(r.proname).startsWith('admin_'))).toBe(true);
-    expect(adminFns).toHaveLength(10);
+    expect(adminFns).toHaveLength(14);
+    // P4 S2: members use AI credits only through these.
+    for (const fn of ['ai_active_models', 'ai_credit_balance', 'ai_reserve', 'ai_settle', 'ai_reconcile']) {
+      expect(await executors(fn), fn).toEqual(['app_user']);
+    }
     expect(await executors('record_platform_audit')).toEqual(['app_auth']);
     expect(await executors('operator_grant_platform_admin')).toEqual(['migrator']);
     expect(await executors('operator_revoke_platform_admin')).toEqual(['migrator']);
@@ -482,6 +508,8 @@ describe('functions', () => {
       'review_comments_guard',
       'review_approvals_guard',
       'review_reject_delete',
+      // P4 S2.
+      'ai_credit_ledger_append_only',
     ]) {
       expect(await executors(fn), fn).toEqual(['migrator']);
     }

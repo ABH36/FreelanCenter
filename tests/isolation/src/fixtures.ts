@@ -5,7 +5,7 @@
  */
 import pg from 'pg';
 import { createTenantDatabase, uuidv7, type TenantDatabase, type TenantScope, type Tx } from '@platform/db';
-import { LOCAL_DATABASE_URLS } from '@platform/db/testing';
+import { LOCAL_DATABASE_URLS, enableAi } from '@platform/db/testing';
 import { TENANT_TABLES, type FactoryContext, type TableName, type TenantTableSpec } from './factories';
 
 export { expectPgError, sqlStates } from '@platform/db/testing';
@@ -127,6 +127,9 @@ export async function createWorld(): Promise<World> {
   const admin = pool(urls.bootstrap, 2);
   const auth = pool(urls.auth, 2);
   const rawApp = pool(urls.app, 2);
+  // P4 S2: the ai_* rows below are written by app.ai_reserve, which refuses while AI is off.
+  const migrator = pool(urls.migrator, 1);
+  await enableAi(migrator).finally(() => migrator.end());
   const A = await seedTenant(db, auth);
   const B = await seedTenant(db, auth);
   return {

@@ -8,7 +8,7 @@ import AxeBuilder from '@axe-core/playwright';
 import sharp from 'sharp';
 import { expect, test, type Browser, type BrowserContext, type Page, type Route } from '@playwright/test';
 import { SITES_DOMAIN, SITES_PORT } from '../playwright.config';
-import { appPool, asTenant, authPool, userIdByEmail } from './local-stack';
+import { appPool, asTenant, authPool, makeSteppedUpAdmin, userIdByEmail } from './local-stack';
 
 const PASSWORD = 'E2e-Local-Pass-0123456789';
 const run = randomUUID().slice(0, 8);
@@ -210,6 +210,17 @@ test("SQL: as app_user, B's context sees, changes and deletes nothing of A's", a
 test("A's audit log shows the events of the journey", async () => {
   await a.page.goto(`/w/${a.slug}/audit`);
   await expect(a.page.getByText(/project\.created/).first()).toBeVisible();
+});
+
+// P4 S2 (FR-AI-04): the owner sees the month's credits; another workspace's page does not exist for B.
+test('A sees the AI credits of the workspace; B cannot open that page', async () => {
+  await a.page.goto(`/w/${a.slug}`);
+  await a.page.getByRole('link', { name: 'AI credits' }).click();
+  await expect(a.page.getByRole('heading', { name: 'AI credits', level: 1 })).toBeVisible();
+  await expect(a.page.getByTestId('ai-credits-available')).toHaveText('200 credits');
+  await expect(a.page.getByText('No AI requests yet.')).toBeVisible();
+  const foreign = await b.page.goto(`/w/${a.slug}/ai-credits`);
+  expect(foreign?.status()).toBe(404);
 });
 
 // P2 S6b (FR-TPL-09): a freelancer makes a preview link in the dashboard and a prospect, with no account and no
@@ -1357,6 +1368,55 @@ test('the public pages pass axe: sign-in and sign-up', async ({ page }) => {
           .join(' | ')}`,
       );
     }
+  }
+  expect(found).toEqual([]);
+});
+
+// P4 S2 (FR-AI-04): B becomes a platform admin (the grant and the step-up are written in the local database; the TOTP
+// check itself is covered by the auth and admin suites), adds credits to A's workspace and saves the AI settings.
+test('a platform admin adds AI credits and changes the AI cap; the workspace and both audit logs show it', async () => {
+  await makeSteppedUpAdmin(b.userId);
+  await b.page.goto(`/admin/workspaces/${a.workspaceId}`);
+  const state = b.page.getByTestId('admin-ai-credits');
+  await expect(state).toContainText('200 credits left this month, 0 credits extra');
+  await b.page.getByLabel('Credits to add').fill('50');
+  await b.page.getByLabel('Reason').last().fill('E2E goodwill');
+  await b.page.getByRole('button', { name: 'Add credits' }).first().click();
+  await b.page.getByRole('dialog').getByRole('button', { name: 'Add credits' }).click();
+  await expect(b.page.getByText('Added 50 AI credits.')).toBeVisible();
+  await expect(state).toContainText('50 credits extra');
+
+  await a.page.goto(`/w/${a.slug}/ai-credits`);
+  await expect(a.page.getByTestId('ai-credits-available')).toHaveText('250 credits');
+  await expect(a.page.getByTestId('ai-credits-added')).toContainText('+50 credits');
+  await a.page.goto(`/w/${a.slug}/audit`);
+  await expect(a.page.getByText('AI credits added').first()).toBeVisible();
+
+  await b.page.goto('/admin/ai');
+  const cap = b.page.getByLabel('Monthly cap in US dollars');
+  const before = await cap.inputValue();
+  for (const value of [before === '999' ? '998' : '999', before]) {
+    await b.page.goto('/admin/ai');
+    await cap.fill(value);
+    await b.page.getByLabel('Reason').fill('E2E cap');
+    await b.page.getByRole('button', { name: 'Save' }).click();
+    await expect(b.page.getByText('Saved.')).toBeVisible();
+  }
+  await b.page.goto('/admin/audit');
+  await expect(b.page.getByText('admin.ai_settings.changed').first()).toBeVisible();
+
+  const found: string[] = [];
+  for (const [page, path] of [
+    [a.page, `/w/${a.slug}/ai-credits`],
+    [b.page, '/admin/ai'],
+    [b.page, `/admin/workspaces/${a.workspaceId}`],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator('h1').first()).toBeVisible();
+    const result = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    for (const v of result.violations) found.push(`${path} ${v.id} (${v.impact})`);
   }
   expect(found).toEqual([]);
 });

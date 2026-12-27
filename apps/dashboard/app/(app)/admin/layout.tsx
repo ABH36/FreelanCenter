@@ -27,6 +27,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             { href: '/admin/workspaces', label: 'Workspaces' },
             { href: '/admin/abuse', label: 'Abuse reports' },
             { href: '/admin/users', label: 'Users' },
+            { href: '/admin/ai', label: 'AI' },
             { href: '/admin/audit', label: 'Audit log' },
           ].map((item) => (
             <Link key={item.href} href={item.href} className="rounded-md px-3 py-1.5 hover:bg-slate-100">

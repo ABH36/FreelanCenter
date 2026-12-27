@@ -231,6 +231,25 @@ export async function seedWorkspace(db: TenantDatabase, auth: pg.Pool): Promise<
       select: { id: true },
     });
   });
+  // P4 S2: this month's credit grant and one failed AI job (only the credit functions write those, as svc_definer).
+  // Neither changes a balance: the grant is the one the first request would write.
+  const migrator = pool(urls.migrator, 1);
+  try {
+    await migrator.query(`
+      BEGIN;
+      SET LOCAL ROLE svc_definer;
+      INSERT INTO app.ai_credit_ledger (workspace_id, entry_type, bucket, period, amount, idempotency_key)
+        SELECT '${seeded.scope.workspaceId}', 'grant', 'monthly', p, s.monthly_grant, 'grant:' || p
+          FROM app.ai_settings s, app.ai_current_period() p;
+      INSERT INTO app.ai_jobs (workspace_id, project_id, user_id, idempotency_key, period, task, model_id, prompt_id,
+                               prompt_version, status, reserved, failure_code, settled_at)
+        SELECT '${seeded.scope.workspaceId}', '${seeded.projectId}', '${ownerId}', gen_random_uuid(), p, 'site-edit',
+               'claude-sonnet-5-6', 'site-edit', 1, 'failed', 1, 'seeded', now()
+          FROM app.ai_current_period() p;
+      COMMIT`);
+  } finally {
+    await migrator.end();
+  }
   const { review: _review, ...rest } = seeded;
   return rest;
 }

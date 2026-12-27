@@ -46,7 +46,10 @@ export async function outcome(op: () => Promise<unknown>): Promise<Outcome> {
   try {
     // JSON round trip: compare what a caller could observe, not object identity or class instances.
     const value: unknown = await op();
-    return { kind: 'value', value: value === undefined ? undefined : JSON.parse(JSON.stringify(value)) };
+    return {
+      kind: 'value',
+      value: value === undefined ? undefined : JSON.parse(JSON.stringify(value, bigintText)),
+    };
   } catch (error) {
     return { kind: 'error', codes: [...new Set(sqlStates(error))].sort() };
   }
@@ -86,3 +89,5 @@ function violations(resource: string, results: IdorResult[], victimUnchanged: bo
   if (!victimUnchanged) found.push(`${resource}: the victim's resource changed`);
   return found;
 }
+/** JSON has no bigint (P4 S2: the ai_jobs cost columns). */
+const bigintText = (_key: string, v: unknown) => (typeof v === 'bigint' ? v.toString() : v);

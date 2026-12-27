@@ -27,6 +27,11 @@ export default async function WorkspaceLayout({
             </span>
           ) : null}
         </Link>
+        {ws.can['ai.use'] ? (
+          <Link href={`/w/${ws.slug}/ai-credits`} className="text-slate-600 hover:underline">
+            AI credits
+          </Link>
+        ) : null}
         {ws.can['audit.view'] ? (
           <Link href={`/w/${ws.slug}/audit`} className="text-slate-600 hover:underline">
             Audit log

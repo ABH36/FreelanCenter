@@ -405,6 +405,9 @@ importers:
 
   packages/workspaces:
     dependencies:
+      '@platform/ai':
+        specifier: workspace:*
+        version: link:../ai
       '@platform/auth':
         specifier: workspace:*
         version: link:../auth

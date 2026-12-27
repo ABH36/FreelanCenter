@@ -16,6 +16,8 @@ export {
   type Page,
   type TotpVerifier,
   createAdminService,
+  AI_MAX_CAP_USD,
+  AI_MAX_TOPUP,
 } from './admin';
 
 export {
@@ -196,3 +198,13 @@ export {
   type VersionDiff,
   diffConfigs,
 } from './version-diff';
+export {
+  AI_MAX_RESERVATION,
+  type AiCreditsView,
+  type AiJobStatus,
+  type AiService,
+  type AiServiceDeps,
+  type SiteEditRequest,
+  createAiService,
+} from './ai';
+export { type AiReconciliation, createAiReconciler } from './ai-reconcile';

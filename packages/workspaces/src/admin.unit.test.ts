@@ -237,3 +237,76 @@ describe('suspend / unsuspend (FR-ADM-02)', () => {
     expect(outbox.dispatch).not.toHaveBeenCalled();
   });
 });
+
+describe('AI credits (P4 S2)', () => {
+  const REQUEST = '01900000-0000-7000-8000-0000000000bb';
+
+  it('sends whole dollars as micro-USD and shows amounts in dollars and credits', async () => {
+    const setAiSettings = vi.fn(async () => true);
+    const { admin } = setup({
+      setAiSettings,
+      aiSettings: vi.fn(async () => ({
+        enabled: false,
+        monthlyCapMicros: 25_000_000,
+        monthlyGrant: 200_000,
+        updatedAt: new Date(0),
+        spentMicros: 1_500_000,
+        reservedMicros: 300_000,
+      })),
+    });
+    await expect(admin.aiSettings(P)).resolves.toMatchObject({
+      monthlyCapUsd: 25,
+      monthlyGrantCredits: 200,
+      spentUsd: 1.5,
+      reservedUsd: 0.3,
+    });
+    await expect(
+      admin.setAiSettings(P, { enabled: 'on', monthlyCapUsd: '40', reason: ' live test ' }),
+    ).resolves.toEqual({ changed: true });
+    expect(setAiSettings).toHaveBeenCalledWith(
+      P,
+      { enabled: true, monthlyCapMicros: 40_000_000, reason: 'live test' },
+      null,
+    );
+  });
+
+  it.each([
+    { enabled: 'maybe', monthlyCapUsd: '25', reason: 'reason' },
+    { enabled: 'on', monthlyCapUsd: '1001', reason: 'reason' },
+    { enabled: 'on', monthlyCapUsd: '-1', reason: 'reason' },
+    { enabled: 'on', monthlyCapUsd: '2.5', reason: 'reason' },
+    { enabled: 'on', monthlyCapUsd: '', reason: 'reason' },
+    { enabled: 'on', monthlyCapUsd: '25', reason: ' x ' },
+  ])('refuses settings %o before the database', async (input) => {
+    const setAiSettings = vi.fn();
+    const { admin } = setup({ setAiSettings });
+    expect(await codeOf(admin.setAiSettings(P, input))).toBe('INVALID_INPUT');
+    expect(setAiSettings).not.toHaveBeenCalled();
+  });
+
+  it('adds credits once per request id and reports a repeat', async () => {
+    const addAiCredits = vi.fn(async () => false);
+    const { admin } = setup({ addAiCredits });
+    const input = { workspaceId: WS, credits: '50', requestId: REQUEST, reason: 'goodwill' };
+    await expect(admin.addAiCredits(P, input)).resolves.toEqual({ added: false, credits: 50 });
+    for (const bad of [
+      { credits: '0' },
+      { credits: '1001' },
+      { credits: '1e2' },
+      { reason: '' },
+      { requestId: 'x' },
+    ])
+      expect(await codeOf(admin.addAiCredits(P, { ...input, ...bad })), JSON.stringify(bad)).toBe(
+        'INVALID_INPUT',
+      );
+    expect(await codeOf(admin.addAiCredits(P, { ...input, workspaceId: 'x' }))).toBe('NOT_FOUND');
+    expect(addAiCredits).toHaveBeenCalledTimes(1);
+  });
+
+  it('a malformed workspace id has no credits', async () => {
+    const aiCredits = vi.fn(async () => ({ monthly: 199_500, topup: 0, held: 0, monthlyGrant: 200_000 }));
+    const { admin } = setup({ aiCredits });
+    await expect(admin.aiCredits(P, 'x')).resolves.toBeNull();
+    await expect(admin.aiCredits(P, WS)).resolves.toEqual({ monthly: 199.5, topup: 0, held: 0 });
+  });
+});

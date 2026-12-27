@@ -124,6 +124,17 @@ export const SERVER_ACTIONS: Record<string, ActionRegistration> = {
     noSelector:
       'platform-admin action on a platform record (an abuse report); the report id is a target, not a tenant selector, and every call needs a stepped-up admin session (probed in admin.test.ts)',
   },
+  // P4 S2: AI credits.
+  setAiSettingsAction: {
+    service: 'setAiSettings',
+    noSelector:
+      'platform-admin action on the platform settings; takes no id, and every call needs a stepped-up admin session (probed in admin.test.ts)',
+  },
+  addAiCreditsAction: {
+    service: 'addAiCredits',
+    noSelector:
+      'platform-admin action across workspaces by design; the workspace id is a target, not a tenant selector, and every call needs a stepped-up admin session (probed in admin.test.ts)',
+  },
 };
 
 /** Server-rendered routes that resolve a browser-supplied selector (not actions, probed the same way). */
@@ -144,6 +155,8 @@ export const PAGE_LOADERS: Record<string, { service: string; selectors: Selector
     service: 'projectNames',
     selectors: ['workspaceId', 'projectId'],
   },
+  // P4 S2
+  'page:/w/[slug]/ai-credits': { service: 'aiCredits', selectors: ['workspaceId'] },
   'page:/w/[slug]/audit': { service: 'listAuditLog', selectors: ['workspaceId'] },
   'page:/w/[slug]/audit (dead letters)': { service: 'listDeadLetters', selectors: ['workspaceId'] },
   'route:/w/[slug]/audit/export': { service: 'exportAuditLog', selectors: ['workspaceId'] },

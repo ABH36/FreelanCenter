@@ -294,6 +294,8 @@ model Workspace {
   reviewApprovals       ReviewApproval[]
   projectEditLocks      ProjectEditLock[]
   assets                Asset[]
+  aiJobs                AiJob[]
+  aiCreditLedger        AiCreditEntry[]
 
   @@map("workspaces")
   @@schema("app")
@@ -377,6 +379,7 @@ model Project {
   reviewApprovals   ReviewApproval[]
   projectEditLocks  ProjectEditLock[]
   assets            Asset[]
+  aiJobs            AiJob[]
 
   @@unique([workspaceId, id])
   @@unique([workspaceId, creationKey])
@@ -990,5 +993,133 @@ model AbuseReport {
   @@index([status, createdAt(sort: Desc)])
   @@index([hostname, createdAt(sort: Desc)])
   @@map("abuse_reports")
+  @@schema("app")
+}
+
+/// P4 S2 (FR-AI-04): AI credits. Written only by the definer functions of migration 20261226180000_p4_s2_ai_credits.
+enum AiJobStatus {
+  reserved
+  succeeded
+  failed
+  expired
+
+  @@map("ai_job_status")
+  @@schema("app")
+}
+
+enum AiCreditEntryType {
+  grant
+  topup
+  reserve
+  refund
+  commit
+
+  @@map("ai_credit_entry")
+  @@schema("app")
+}
+
+enum AiCreditBucket {
+  monthly
+  topup
+
+  @@map("ai_credit_bucket")
+  @@schema("app")
+}
+
+/// One AI request of a workspace. Holds no prompt or answer text. Credit amounts are millicredits (1 credit = 1,000 =
+/// USD 0.01); real costs are micro-USD and are never shown to the customer.
+model AiJob {
+  id                    String          @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  workspaceId           String          @map("workspace_id") @db.Uuid
+  projectId             String          @map("project_id") @db.Uuid
+  userId                String          @map("user_id") @db.Uuid
+  idempotencyKey        String          @map("idempotency_key") @db.Uuid
+  /// First day of the month (India time) the request was made in.
+  period                DateTime        @db.Date
+  task                  String
+  modelId               String          @map("model_id")
+  promptId              String          @map("prompt_id")
+  promptVersion         Int             @map("prompt_version")
+  status                AiJobStatus     @default(reserved)
+  reserved              Int
+  charged               Int             @default(0)
+  costMicros            BigInt          @default(0) @map("cost_micros")
+  /// Calls that got no answer, assumed at their highest cost.
+  unconfirmedCostMicros BigInt          @default(0) @map("unconfirmed_cost_micros")
+  inputTokens           Int             @default(0) @map("input_tokens")
+  cacheWriteTokens      Int             @default(0) @map("cache_write_tokens")
+  cacheReadTokens       Int             @default(0) @map("cache_read_tokens")
+  outputTokens          Int             @default(0) @map("output_tokens")
+  attempts              Int             @default(0)
+  failureCode           String?         @map("failure_code")
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  settledAt             DateTime?       @map("settled_at") @db.Timestamptz(6)
+  workspace             Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  project               Project         @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
+  ledger                AiCreditEntry[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, idempotencyKey])
+  @@index([workspaceId, projectId])
+  @@index([status, createdAt])
+  @@map("ai_jobs")
+  @@schema("app")
+}
+
+/// Append-only (trigger): a workspace's balance is the sum of its entries.
+model AiCreditEntry {
+  id             String            @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  workspaceId    String            @map("workspace_id") @db.Uuid
+  jobId          String?           @map("job_id") @db.Uuid
+  entryType      AiCreditEntryType @map("entry_type")
+  bucket         AiCreditBucket
+  period         DateTime          @db.Date
+  amount         Int
+  idempotencyKey String            @map("idempotency_key")
+  createdBy      String?           @map("created_by") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  workspace      Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  job            AiJob?            @relation(fields: [workspaceId, jobId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@unique([workspaceId, idempotencyKey])
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([workspaceId, jobId])
+  @@map("ai_credit_ledger")
+  @@schema("app")
+}
+
+/// One row: the platform switch, the monthly cap and the monthly grant.
+model AiSettings {
+  id               Boolean  @id @default(true)
+  enabled          Boolean  @default(false)
+  monthlyCapMicros BigInt   @default(25000000) @map("monthly_cap_micros")
+  monthlyGrant     Int      @default(200000) @map("monthly_grant")
+  updatedBy        String?  @map("updated_by") @db.Uuid
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("ai_settings")
+  @@schema("app")
+}
+
+/// The model of each tier with its prices in micro-USD per million tokens (FR-AI-06).
+model AiModel {
+  tier             String @id
+  modelId          String @unique @map("model_id")
+  inputMicros      Int    @map("input_micros")
+  cacheWriteMicros Int    @map("cache_write_micros")
+  cacheReadMicros  Int    @map("cache_read_micros")
+  outputMicros     Int    @map("output_micros")
+
+  @@map("ai_models")
+  @@schema("app")
+}
+
+/// What the platform spent and holds per month (the cap's counter).
+model AiPlatformMonth {
+  period         DateTime @id @db.Date
+  spentMicros    BigInt   @default(0) @map("spent_micros")
+  reservedMicros BigInt   @default(0) @map("reserved_micros")
+
+  @@map("ai_platform_months")
   @@schema("app")
 }

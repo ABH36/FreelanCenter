@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { STATUS_LABEL, isProjectStatus } from '@platform/workspaces';
 import { Panel } from '@/components/ui';
+import { credits } from '@/lib/credits';
 import { ist } from '@/lib/time';
 import {
   auditService,
@@ -37,11 +38,13 @@ const ACTION_LABELS: Record<string, string> = {
   'workspace.client_approval_policy_changed': 'Client approval before Live changed',
   // P3 S10c.
   'site.brand_review_requested': 'Sent for review by the platform team',
+  // P4 S2.
+  'admin.ai_credits.added': 'AI credits added',
 };
 
 /** P3 S8c (DG-37 (j)): what changed, from the row's metadata, for the events whose label alone does not say. */
 const detailOf = (action: string, metadata: unknown): string | null => {
-  const m = (metadata ?? {}) as { from?: unknown; to?: unknown; required?: unknown };
+  const m = (metadata ?? {}) as { from?: unknown; to?: unknown; required?: unknown; credits?: unknown };
   if (action === 'project.status_changed' || action === 'project.transitioned') {
     return isProjectStatus(m.from) && isProjectStatus(m.to)
       ? `${STATUS_LABEL[m.from]} → ${STATUS_LABEL[m.to]}`
@@ -50,6 +53,7 @@ const detailOf = (action: string, metadata: unknown): string | null => {
   if (action === 'workspace.client_approval_policy_changed' && typeof m.required === 'boolean') {
     return m.required ? 'Switched on' : 'Switched off';
   }
+  if (action === 'admin.ai_credits.added' && typeof m.credits === 'number') return credits(m.credits);
   return null;
 };
 

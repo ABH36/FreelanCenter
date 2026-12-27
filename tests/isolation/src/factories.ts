@@ -7,7 +7,7 @@
  * Adding a tenant table: add an entry to TENANT_TABLES (keep the expectations honest: they are asserted), then
  * run `pnpm --filter @platform/isolation-tests test:isolation`.
  */
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { Tx } from '@platform/db';
 
 export interface FactoryContext {
@@ -76,6 +76,14 @@ const project = async (tx: Tx, ctx: FactoryContext) => ({
   ).id,
 });
 const none = async (): Promise<Deps> => ({});
+const reserveAiCredits = (ctx: FactoryContext, deps: Deps) =>
+  ctx.commit(async (tx) => {
+    const [row] = await tx.$queryRaw<Array<{ outcome: string; job_id: string | null }>>`
+      SELECT outcome, job_id FROM app.ai_reserve(${deps.projectId!}::uuid, ${randomUUID()}::uuid, 'site-edit',
+                                                 'claude-sonnet-5-6', 'site-edit', 1, 1000)`;
+    if (!row?.job_id) throw new Error(`isolation: no AI credits reserved (${row?.outcome})`);
+    return row.job_id;
+  });
 
 export const TENANT_TABLES = {
   workspaces: {
@@ -531,6 +539,64 @@ export const TENANT_TABLES = {
     delete: 'denied',
     prisma: { model: (tx) => delegate(tx.jobDeadLetter), data: { error: 'tampered' } },
   },
+  // P4 S2: AI credits. app.ai_reserve writes one job with its ledger entries; app_user holds SELECT only, so every
+  // write the matrix tries is refused (42501).
+  ai_jobs: {
+    tenantKey: 'workspace_id',
+    late: true,
+    prepare: async (_tx, ctx) => ctx.commit((tx) => project(tx, ctx)),
+    insert: async (tx, ctx, deps) =>
+      (
+        await tx.aiJob.create({
+          data: {
+            workspaceId: ctx.workspaceId,
+            projectId: deps.projectId!,
+            userId: ctx.ownerId,
+            idempotencyKey: randomUUID(),
+            period: new Date('2026-12-01'),
+            task: 'site-edit',
+            modelId: 'claude-sonnet-5-6',
+            promptId: 'site-edit',
+            promptVersion: 1,
+            reserved: 1,
+          },
+          select: { id: true },
+        })
+      ).id,
+    seed: reserveAiCredits,
+    update: 'denied',
+    delete: 'denied',
+    prisma: { model: (tx) => delegate(tx.aiJob), data: { charged: 0 } },
+  },
+  ai_credit_ledger: {
+    tenantKey: 'workspace_id',
+    late: true,
+    prepare: async (_tx, ctx) => ctx.commit((tx) => project(tx, ctx)),
+    insert: async (tx, ctx) =>
+      (
+        await tx.aiCreditEntry.create({
+          data: {
+            workspaceId: ctx.workspaceId,
+            entryType: 'topup',
+            bucket: 'topup',
+            period: new Date('2026-12-01'),
+            amount: 1_000_000,
+            idempotencyKey: ctx.unique('forged'),
+          },
+          select: { id: true },
+        })
+      ).id,
+    seed: async (ctx, deps) => {
+      const jobId = await reserveAiCredits(ctx, deps);
+      return ctx.commit(
+        async (tx) =>
+          (await tx.aiCreditEntry.findFirstOrThrow({ where: { jobId }, select: { id: true } })).id,
+      );
+    },
+    update: 'denied',
+    delete: 'denied',
+    prisma: { model: (tx) => delegate(tx.aiCreditEntry), data: { amount: 1 } },
+  },
   // P3 S8a: client review. A client comment exists only through app.add_review_comment (app_public); app_user
   // inserts member replies to one, which take their pin from the parent. The seeded row is such a reply.
   review_comments: {
@@ -650,6 +716,12 @@ export const NON_TENANT_RELATIONS: Record<string, string> = {
     'admin console step-ups (P1 S8), bound to a platform admin and a session; no application role has a grant or policy; written and read only by the app_admin definer functions',
   'app.abuse_reports':
     'P3 S10a abuse reports about hosted sites; a platform record (it keeps the reported workspace id for the admin queue, without a foreign key); no app_user or app_public grant or policy (db:verify asserts app_user is denied); filed by app.submit_abuse_report and read or closed only by the app_admin definer functions',
+  'app.ai_settings':
+    'P4 S2 platform AI switch, monthly cap and grant (one row); no app_user grant or policy; read inside the credit functions, changed only by app.admin_set_ai_settings',
+  'app.ai_models':
+    'P4 S2 model and prices per tier; no app_user grant or policy; read through app.ai_active_models, changed by a migration',
+  'app.ai_platform_months':
+    'P4 S2 platform AI spend per month, summed over all workspaces; no app_user grant or policy; written by the credit functions, read by app.admin_get_ai_settings',
   'identity.users': 'Better Auth (app_auth only); a user spans workspaces through memberships',
   'identity.sessions': 'Better Auth (app_auth only)',
   'identity.accounts': 'Better Auth (app_auth only)',

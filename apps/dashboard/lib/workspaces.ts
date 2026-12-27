@@ -22,6 +22,7 @@ import {
   loadUrlReputation,
 } from '@platform/providers';
 import {
+  type AiService,
   type AssetService,
   type AuditService,
   type BuilderService,
@@ -33,6 +34,8 @@ import {
   type TemplateService,
   type WorkspaceContext,
   type WorkspaceService,
+  createAiReconciler,
+  createAiService,
   createAssetService,
   createAuditService,
   createBuilderService,
@@ -72,6 +75,8 @@ interface WorkspaceRuntime {
   review: ReviewService;
   notifications: NotificationService;
   audit: AuditService;
+  /** P4 S2: AI credits. No model is connected yet, so an AI request is refused (S4 needs the key). */
+  ai: AiService;
   jobs: Jobs;
   /** S8: the admin console dispatches its suspension invalidations through the same outbox. */
   outbox: Outbox;
@@ -120,6 +125,7 @@ function build(): WorkspaceRuntime {
       notificationEmail,
       outboxSweep: { sweep: () => sweep() },
       hostCacheInvalidation,
+      aiReconcile: createAiReconciler({ db, logger }),
     },
     (task) => after(task),
   );
@@ -190,6 +196,7 @@ function build(): WorkspaceRuntime {
     review: instrument(logger, 'review', createReviewService({ db, logger })),
     notifications: instrument(logger, 'notifications', notifications),
     audit: instrument(logger, 'audit', audit),
+    ai: instrument(logger, 'ai', createAiService({ db, logger })),
     jobs,
     outbox,
     ready,
@@ -221,6 +228,7 @@ export const publishingService = async (): Promise<PublishingService> => (await 
 export const reviewService = async (): Promise<ReviewService> => (await ready()).review;
 export const notificationService = async (): Promise<NotificationService> => (await ready()).notifications;
 export const auditService = async (): Promise<AuditService> => (await ready()).audit;
+export const aiService = async (): Promise<AiService> => (await ready()).ai;
 export const workspaceOutbox = async (): Promise<Outbox> => (await ready()).outbox;
 
 /** The signed-in, verified user's id, or a redirect to /sign-in. Never taken from client input. */

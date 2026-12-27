@@ -3,7 +3,7 @@
  * check below is the guard that keeps this suite away from any live database.
  */
 import pg from 'pg';
-import { LOCAL_DATABASE_URLS } from '@platform/db/testing';
+import { LOCAL_DATABASE_URLS, stepUp } from '@platform/db/testing';
 
 export function assertLocalStack(): void {
   for (const key of ['DATABASE_URL', 'DATABASE_URL_AUTH', 'DIRECT_URL'] as const) {
@@ -55,5 +55,22 @@ export async function asTenant<T>(
     throw error;
   } finally {
     client.release();
+  }
+}
+
+/** P4 S2: grants the local user the platform-admin role and records a verified step-up on every session it has. */
+export async function makeSteppedUpAdmin(userId: string): Promise<void> {
+  const auth = authPool();
+  const migrator = pool(LOCAL_DATABASE_URLS.migrator);
+  const admin = pool(LOCAL_DATABASE_URLS.admin);
+  try {
+    await auth.query('UPDATE identity.users SET two_factor_enabled = true WHERE id = $1', [userId]);
+    await migrator.query('SELECT app.operator_grant_platform_admin($1, $2)', [userId, 'E2E admin']);
+    const { rows } = await auth.query<{ id: string }>('SELECT id FROM identity.sessions WHERE user_id = $1', [
+      userId,
+    ]);
+    for (const { id } of rows) await stepUp(admin, { userId, sessionId: id });
+  } finally {
+    await Promise.all([auth.end(), migrator.end(), admin.end()]);
   }
 }
