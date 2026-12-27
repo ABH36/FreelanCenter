@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Fragment } from 'react';
 import { AI_MAX_CAP_USD } from '@platform/workspaces';
 import { setAiSettingsAction } from '@/app/actions/admin';
 import { ActionForm, SmallButton } from '@/components/action-form';
@@ -9,12 +10,21 @@ import { when } from '../admin-ui';
 
 export const metadata: Metadata = { title: 'AI · Admin' };
 
+/** A model without a pause, resting until a time, or waiting for the test request that ends or repeats the pause. */
+function modelState(m: { trips: number; failures: number; openUntil: Date | null }): string {
+  if (m.openUntil && m.openUntil > new Date())
+    return `Resting until ${when(m.openUntil)} UTC after ${m.failures} failures`;
+  if (m.trips > 0) return 'Next request is a test';
+  return m.failures > 0 ? `Working, ${m.failures} recent failures` : 'Working';
+}
+
 const usd = (amount: number) => `$${amount.toFixed(2)}`;
 
 /** P4 S2 (FR-AI-04): the platform's AI switch and monthly spending cap. Months follow India time. */
 export default async function AdminAiPage() {
   const principal = await requireAdmin();
-  const s = await (await adminService()).aiSettings(principal);
+  const service = await adminService();
+  const [s, activity] = await Promise.all([service.aiSettings(principal), service.aiActivity(principal)]);
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">AI</h1>
@@ -37,6 +47,25 @@ export default async function AdminAiPage() {
           <dd>{credits(s.monthlyGrantCredits)} a month</dd>
           <dt className="text-slate-500">Last change</dt>
           <dd>{when(s.updatedAt)} UTC</dd>
+        </dl>
+      </Panel>
+      <Panel
+        title="Now"
+        description="Requests wait when all places are taken. After repeated provider failures a model rests, then one test request decides."
+      >
+        <dl className="grid gap-2 text-sm sm:grid-cols-[12rem_1fr]" data-testid="ai-activity">
+          <dt className="text-slate-500">Running</dt>
+          <dd>
+            {activity.reduce((sum, m) => sum + m.running, 0)} of {activity[0]?.maxRunning ?? 0} places
+          </dd>
+          <dt className="text-slate-500">Waiting</dt>
+          <dd>{activity[0]?.waiting ?? 0}</dd>
+          {activity.map((m) => (
+            <Fragment key={m.modelId}>
+              <dt className="text-slate-500">{m.modelId}</dt>
+              <dd className={m.trips > 0 ? 'font-medium text-red-700' : undefined}>{modelState(m)}</dd>
+            </Fragment>
+          ))}
         </dl>
       </Panel>
       <Panel

@@ -17,6 +17,7 @@ import {
   type WorkspaceService,
   WorkspaceError,
   createAiService,
+  createAiUserLimiter,
   createAssetService,
   createAuditService,
   createBuilderService,
@@ -77,7 +78,7 @@ const templates = createTemplateService({
 });
 let catalogTemplateId = '';
 const audit = createAuditService({ db });
-const ai = createAiService({ db });
+const ai = createAiService({ db, limiter: createAiUserLimiter(() => null) });
 // P3 S3: the draft service behind the editor actions, and a catalogue template with a complete SiteConfig.
 const builder = createBuilderService({ db });
 // P3 S8a: client review; a client comment exists only through the visitor function (app_public).

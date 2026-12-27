@@ -12,8 +12,8 @@ One pull request each, in this order. Each slice follows the Owner's steps: plan
 | ----- | ---------------------------------------------------- | ------------------- | --------- | -------------------------------------------------------------------------- |
 | S0    | Live test of the real models                         | DG-07, ADR-008      | No        | Offline half built; live half **on hold** (section 3)                      |
 | S1    | AI engine: router, prompts, validation, repair       | FR-AI-01, 03, 06    | No        | Built with a stubbed model; merged and deployed 2026-12-26 (PR #141)       |
-| S2    | Credit ledger, AI jobs, model table, platform limits | FR-AI-04            | Yes       | Built with a stubbed model; approved and live migration done 2026-12-27    |
-| S3    | Rate limits, queue, circuit breaker                  | FR-AI-05            | Yes       | After S2, with a stubbed model                                             |
+| S2    | Credit ledger, AI jobs, model table, platform limits | FR-AI-04            | Yes       | Built with a stubbed model; merged and deployed 2026-12-27 (PR #142)       |
+| S3    | Rate limits, queue, circuit breaker                  | FR-AI-05            | Yes       | Approved 2026-12-27; live migration applied; merge open                    |
 | S4    | Prompt panel, diff, Accept and Reject                | FR-AI-01            | No        | **On hold**: needs S0 live and the production key                          |
 | S5    | Copy in English, Hindi and Hinglish; category fix    | FR-AI-02, DG-49     | No        | **On hold**: needs S4. The category fix needs no AI and can be taken alone |
 | S6    | Autopilot SEO after publish                          | FR-AI-07            | Yes       | **On hold**: needs S4                                                      |
@@ -29,9 +29,10 @@ One pull request each, in this order. Each slice follows the Owner's steps: plan
 - **Budget limits:** development $20 and production $25 a month, in two separate Claude Console workspaces, auto-reload off, e-mail alerts at 50% and 80%. These are limits, not fees.
 - **Credits (beta):** 1 credit = $0.01 of provider cost, 200 per workspace per month. The selling price is decided after the margin analysis of S11. Until Phase 6 only a platform admin gives top-ups.
 - **Credit rules (S2, approved 2026-12-26):** a request holds up to 30 credits ($0.30) and pays its real cost. A failed request costs the customer nothing; the platform counts its real cost. Monthly credits are spent first and end with the month; extra credits stay. A month starts on the 1st, India time. AI starts switched off, with a platform cap of $25 a month.
+- **AI limits (S3, approved 2026-12-27):** 5 requests a minute per member; 3 at once per workspace and 10 on the platform; up to 20 seconds of waiting; at most $2 of failed requests per workspace and day.
 - **AI-made prices** must be confirmed by a member before Live. The AI never writes testimonials or team members.
 - **SEO suggestions** are ticked in advance and applied only when a member accepts.
-- **Queue:** a member's request runs in the app; background work runs on Inngest. A new ADR comes with S3.
+- **Queue:** a member's request runs in the app; background work runs on Inngest. Limits, turns and pauses: ADR-015 (proposed with S3).
 - **Paid evals** run on a developer's computer inside the budget, never in CI. CI fails when a prompt or model changes without new results (from S11, when the first results exist).
 - **Keys:** development in `packages/ai/.env.local` (git-ignored); production only in the Vercel `dashboard` project, Production, marked Sensitive. Never in the `sites` project, in Preview (DG-30), in GitHub or in chat.
 - **No paid step now (2026-12-26):** the Owner has a Claude Pro plan. It includes no API credits (only Max, Ultra and Team do), and a claude.ai sign-in may not power a product without Anthropic's approval. The Owner chose to spend nothing now, to build S1 to S3 with a stubbed model, and to keep the paid work on record here.

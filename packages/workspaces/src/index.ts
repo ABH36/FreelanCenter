@@ -207,4 +207,5 @@ export {
   type SiteEditRequest,
   createAiService,
 } from './ai';
+export { type AiUserLimiter, createAiUserLimiter } from './ai-limits';
 export { type AiReconciliation, createAiReconciler } from './ai-reconcile';

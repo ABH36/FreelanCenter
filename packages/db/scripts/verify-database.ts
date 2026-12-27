@@ -177,10 +177,12 @@ const tenantTables = await withClient('bootstrap', async (op) => {
     'ai_reserve',
     'ai_settle',
     'ai_reconcile',
+    'ai_request_limits',
     'admin_get_ai_settings',
     'admin_set_ai_settings',
     'admin_get_ai_credits',
     'admin_add_ai_credits',
+    'admin_get_ai_activity',
   ].sort();
   check(
     `SECURITY DEFINER functions: exactly the ${expectedDefiners.length} expected, owned by svc_definer, search_path pinned`,
@@ -244,7 +246,8 @@ const tenantTables = await withClient('bootstrap', async (op) => {
       WHERE n.nspname = 'app'
         AND p.proname IN ('admin_session_valid', 'admin_step_up_until', 'admin_step_up_locked_until',
                           'admin_require', 'admin_audit', 'mask_email', 'admin_query_kind',
-                          'ai_current_period', 'ai_lock_workspace', 'ai_available', 'ai_close_job', 'ai_expire_job')
+                          'ai_current_period', 'ai_lock_workspace', 'ai_available', 'ai_close_job', 'ai_expire_job',
+                          'ai_running', 'ai_track_provider')
         AND r.rolname IN ('app_user', 'app_auth', 'app_public', 'app_admin', 'migrator')
         AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')`,
   );
@@ -283,7 +286,7 @@ await withClient('app', async (c) => {
       (e: { code?: string }) => e.code === '42501',
     ),
   );
-  for (const table of ['ai_settings', 'ai_models', 'ai_platform_months'])
+  for (const table of ['ai_settings', 'ai_models', 'ai_platform_months', 'ai_breakers'])
     check(`app_user cannot read ${table} (P4 S2)`, await denied(c, `SELECT 1 FROM app.${table} LIMIT 1`));
   check(
     'app_user cannot write AI credits (P4 S2)',

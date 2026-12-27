@@ -1,6 +1,6 @@
 # 07 — AI Automation and Credits
 
-**Status:** In progress (P4). S1 (engine) is merged; S2 (credits, AI jobs, admin switch and cap) is built. Both are tested with a stubbed model only and no member can start an AI request yet; live results are on hold (DG-07, DG-50). Plan: `docs/governance/PHASE_4_PLAN.md`. **SRS:** FR-AI-01..12; §8; SEC-07/12/17.
+**Status:** In progress (P4). S1 (engine) and S2 (credits, AI jobs, admin switch and cap) are merged; S3 (limits, queue, pauses) is built. All are tested with a stubbed model only and no member can start an AI request yet; live results are on hold (DG-07, DG-50). Plan: `docs/governance/PHASE_4_PLAN.md`. **SRS:** FR-AI-01..12; §8; SEC-07/12/17.
 
 ## Outcome
 
@@ -19,7 +19,7 @@ The flow up to schema and policy validation is `proposeSiteEdit` in `packages/ai
 
 ## Credits, quality and automation
 
-Credit ledger is append-only: reservation, commit or refund with idempotency key; never decrement a mutable balance after model use. The rules, tables and functions are in `docs/reports/PHASE_4_S2_AI_CREDITS.md`: every credit write goes through a fixed database function, and `createAiService().runSiteEdit` in `packages/workspaces` is the only caller of the engine. Enforce user/workspace token buckets, global provider concurrency/backoff, budget visibility and clear 429 response. Evals use fixed fixtures per template/category, schema-validity and regression metrics. Publish-time SEO suggestions are accepted-by-default patches, still editable/audited.
+Credit ledger is append-only: reservation, commit or refund with idempotency key; never decrement a mutable balance after model use. The rules, tables and functions are in `docs/reports/PHASE_4_S2_AI_CREDITS.md`: every credit write goes through a fixed database function, and `createAiService().runSiteEdit` in `packages/workspaces` is the only caller of the engine. Limits per member, workspace and platform, fair turns and provider pauses are in ADR-015 and `docs/reports/PHASE_4_S3_AI_LIMITS.md`; the 429 response comes with the route in S4. Evals use fixed fixtures per template/category, schema-validity and regression metrics. Publish-time SEO suggestions are accepted-by-default patches, still editable/audited.
 
 ## Failure rules and evidence
 

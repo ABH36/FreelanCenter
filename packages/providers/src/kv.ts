@@ -19,6 +19,29 @@ export interface KeyValueStore {
    * with `ttlSeconds`; later hits keep that expiry, so the counter resets when the window ends.
    */
   incr(key: string, ttlSeconds: number): Promise<number>;
+  /**
+   * P4 S3 (FR-AI-05): takes one token from a bucket of `capacity` that regains one every `secondsPerToken`. Returns 0
+   * when there was one, otherwise the whole seconds until the next. One atomic step, on the store's own clock.
+   */
+  takeToken(key: string, capacity: number, secondsPerToken: number): Promise<number>;
+}
+
+/** KEYS: bucket. ARGV: capacity, milliseconds per token. Returns the milliseconds to wait, 0 when a token was taken. */
+const TAKE_TOKEN = `
+local t = redis.call('TIME')
+local now = t[1] * 1000 + math.floor(t[2] / 1000)
+local capacity, every = tonumber(ARGV[1]), tonumber(ARGV[2])
+local bucket = redis.call('HMGET', KEYS[1], 'tokens', 'at')
+local tokens = math.min(capacity, (tonumber(bucket[1]) or capacity) + math.max(0, now - (tonumber(bucket[2]) or now)) / every)
+local wait = 0
+if tokens >= 1 then tokens = tokens - 1 else wait = math.ceil((1 - tokens) * every) end
+redis.call('HSET', KEYS[1], 'tokens', tostring(tokens), 'at', string.format('%.0f', now))
+redis.call('PEXPIRE', KEYS[1], math.ceil(capacity * every))
+return wait`;
+
+function checkBucket(capacity: number, secondsPerToken: number): void {
+  if (!Number.isInteger(capacity) || capacity < 1 || !(secondsPerToken > 0))
+    throw new RangeError('a bucket needs a whole capacity of 1 or more and a positive refill time');
 }
 
 export class KeyValueError extends Error {
@@ -100,6 +123,12 @@ export function createUpstashStore(options: UpstashOptions): KeyValueStore {
       if (typeof result !== 'number') throw new KeyValueError('upstash INCR returned no number');
       return result;
     },
+    async takeToken(key, capacity, secondsPerToken) {
+      checkBucket(capacity, secondsPerToken);
+      const wait = await command(['EVAL', TAKE_TOKEN, 1, key, capacity, Math.round(secondsPerToken * 1000)]);
+      if (typeof wait !== 'number') throw new KeyValueError('upstash EVAL returned no number');
+      return Math.ceil(wait / 1000);
+    },
   };
 }
 
@@ -114,6 +143,7 @@ export function createMemoryStore(options: { now?: () => number } = {}): MemoryK
   const now = options.now ?? Date.now;
   const entries = new Map<string, { value: string; expiresAt: number; ttl: number }>();
   const calls = { get: 0, set: 0, del: 0, incr: 0 };
+  const buckets = new Map<string, { tokens: number; at: number }>();
   const live = (key: string) => {
     const entry = entries.get(key);
     if (entry && entry.expiresAt <= now()) entries.delete(key);
@@ -149,11 +179,20 @@ export function createMemoryStore(options: { now?: () => number } = {}): MemoryK
       entry.value = String(next);
       return next;
     },
+    async takeToken(key, capacity, secondsPerToken) {
+      checkBucket(capacity, secondsPerToken);
+      const at = now();
+      const bucket = buckets.get(key) ?? { tokens: capacity, at };
+      const tokens = Math.min(capacity, bucket.tokens + (at - bucket.at) / 1000 / secondsPerToken);
+      buckets.set(key, { tokens: tokens >= 1 ? tokens - 1 : tokens, at });
+      return tokens >= 1 ? 0 : Math.ceil((1 - tokens) * secondsPerToken);
+    },
     ttlOf(key) {
       return live(key)?.ttl ?? null;
     },
     clear() {
       entries.clear();
+      buckets.clear();
     },
   };
 }

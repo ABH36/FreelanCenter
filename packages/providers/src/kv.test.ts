@@ -126,6 +126,34 @@ describe('Upstash incr (P3 S8a)', () => {
   });
 });
 
+describe('token bucket (P4 S3)', () => {
+  it('memory: allows the capacity at once, then one per refill, and says how long to wait', async () => {
+    let now = 0;
+    const store = createMemoryStore({ now: () => now });
+    const take = () => store.takeToken('b', 3, 20);
+    expect([await take(), await take(), await take(), await take()]).toEqual([0, 0, 0, 20]);
+    now += 5_000;
+    expect(await take()).toBe(15);
+    now += 15_000;
+    expect([await take(), await take()]).toEqual([0, 20]);
+    now += 3_600_000;
+    expect([await take(), await take(), await take(), await take()]).toEqual([0, 0, 0, 20]);
+    expect(await store.takeToken('other', 3, 20)).toBe(0);
+    await expect(store.takeToken('b', 0, 20)).rejects.toThrow(RangeError);
+    await expect(store.takeToken('b', 1, 0)).rejects.toThrow(RangeError);
+  });
+
+  it('Upstash: one EVAL with the key as KEYS[1]; the answer in milliseconds becomes whole seconds', async () => {
+    const { store, calls } = upstash(() => Response.json({ result: 11_001 }));
+    await expect(store.takeToken('dashboard:ai:v1:user:x', 5, 12)).resolves.toBe(12);
+    const [name, script, ...rest] = JSON.parse(String(calls[0]!.init.body)) as unknown[];
+    expect([name, rest]).toEqual(['EVAL', [1, 'dashboard:ai:v1:user:x', 5, 12_000]]);
+    expect(String(script)).toContain("redis.call('TIME')");
+    const { store: odd } = upstash(() => Response.json({ result: null }));
+    await expect(odd.takeToken('k', 5, 12)).rejects.toBeInstanceOf(KeyValueError);
+  });
+});
+
 describe('loadKeyValueConfig', () => {
   const both = { UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 't' };
 

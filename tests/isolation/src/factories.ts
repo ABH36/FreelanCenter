@@ -25,6 +25,8 @@ export interface FactoryContext {
   commit<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
   /** P3 S8a: one statement as app_public (the visitor role of apps/sites). */
   visitor(sql: string, params: unknown[]): Promise<Array<Record<string, unknown>>>;
+  /** P4 S3: one statement as svc_definer, for a row that exists only while a function's limits are reached. */
+  definer(sql: string, params: unknown[]): Promise<Array<Record<string, unknown>>>;
 }
 
 /** Parent rows a factory needs, created in the context's workspace. */
@@ -597,6 +599,33 @@ export const TENANT_TABLES = {
     delete: 'denied',
     prisma: { model: (tx) => delegate(tx.aiCreditEntry), data: { amount: 1 } },
   },
+  // P4 S3: a request waiting for a place. app.ai_reserve writes it when the limits are reached, which this suite's are
+  // not. `seen_at` lies ahead, so the clean-up of old rows does not remove the victim while the suite runs.
+  ai_queue: {
+    tenantKey: 'workspace_id',
+    late: true,
+    prepare: none,
+    insert: async (tx, ctx) =>
+      (
+        await tx.aiQueueEntry.create({
+          data: { workspaceId: ctx.workspaceId, requestKey: randomUUID() },
+          select: { id: true },
+        })
+      ).id,
+    seed: async (ctx) =>
+      String(
+        (
+          await ctx.definer(
+            `INSERT INTO app.ai_queue (workspace_id, request_key, seen_at)
+             VALUES ($1, gen_random_uuid(), now() + interval '10 minutes') RETURNING id`,
+            [ctx.workspaceId],
+          )
+        )[0]!.id,
+      ),
+    update: 'denied',
+    delete: 'denied',
+    prisma: { model: (tx) => delegate(tx.aiQueueEntry), data: { seenAt: new Date() } },
+  },
   // P3 S8a: client review. A client comment exists only through app.add_review_comment (app_public); app_user
   // inserts member replies to one, which take their pin from the parent. The seeded row is such a reply.
   review_comments: {
@@ -720,6 +749,8 @@ export const NON_TENANT_RELATIONS: Record<string, string> = {
     'P4 S2 platform AI switch, monthly cap and grant (one row); no app_user grant or policy; read inside the credit functions, changed only by app.admin_set_ai_settings',
   'app.ai_models':
     'P4 S2 model and prices per tier; no app_user grant or policy; read through app.ai_active_models, changed by a migration',
+  'app.ai_breakers':
+    'P4 S3 pause of a model after provider failures, for the whole platform; no app_user grant or policy; written by the credit functions, read by app.admin_get_ai_activity',
   'app.ai_platform_months':
     'P4 S2 platform AI spend per month, summed over all workspaces; no app_user grant or policy; written by the credit functions, read by app.admin_get_ai_settings',
   'identity.users': 'Better Auth (app_auth only); a user spans workspaces through memberships',

@@ -111,6 +111,19 @@ export interface AdminAiSettings {
   reservedMicros: number;
 }
 
+/** P4 S3: what one model does now. `waiting` and `maxRunning` are for the whole platform. */
+export interface AdminAiActivity {
+  tier: string;
+  modelId: string;
+  running: number;
+  maxRunning: number;
+  waiting: number;
+  failures: number;
+  /** Pauses since the provider last answered; 0: no pause. */
+  trips: number;
+  openUntil: Date | null;
+}
+
 /** P4 S2: one workspace's credits, in millicredits. */
 export interface AdminAiCredits {
   monthly: number;
@@ -184,6 +197,7 @@ export interface AdminDatabase {
     correlationId: string | null,
   ): Promise<boolean>;
   aiSettings(p: AdminPrincipal): Promise<AdminAiSettings>;
+  aiActivity(p: AdminPrincipal): Promise<AdminAiActivity[]>;
   /** P4 S2: false when nothing changed. Audited with the reason. */
   setAiSettings(
     p: AdminPrincipal,
@@ -463,6 +477,29 @@ export function createAdminDatabase(options: AdminDatabaseOptions): AdminDatabas
         spentMicros: Number(r.spent_micros),
         reservedMicros: Number(r.reserved_micros),
       };
+    },
+
+    async aiActivity(p) {
+      const rows = await query<{
+        tier: string;
+        model_id: string;
+        running: string;
+        max_running: number;
+        waiting: string;
+        failures: number;
+        trips: number;
+        open_until: Date | null;
+      }>('SELECT * FROM app.admin_get_ai_activity($1, $2)', [p.userId, p.sessionId]);
+      return rows.map((r) => ({
+        tier: r.tier,
+        modelId: r.model_id,
+        running: Number(r.running),
+        maxRunning: r.max_running,
+        waiting: Number(r.waiting),
+        failures: r.failures,
+        trips: r.trips,
+        openUntil: r.open_until,
+      }));
     },
 
     async setAiSettings(p, input, correlationId) {

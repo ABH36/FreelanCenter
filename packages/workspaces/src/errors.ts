@@ -62,7 +62,11 @@ export type WorkspaceErrorCode =
   | 'AI_NO_CREDITS'
   | 'AI_PLATFORM_LIMIT'
   | 'AI_DUPLICATE'
-  | 'AI_SITE_TOO_LARGE';
+  | 'AI_SITE_TOO_LARGE'
+  | 'AI_RATE_LIMITED'
+  | 'AI_BUSY'
+  | 'AI_COOLING_DOWN'
+  | 'AI_FAILURE_LIMIT';
 
 const MESSAGES: Record<WorkspaceErrorCode, string> = {
   UPLOAD_RATE_LIMITED: 'You have uploaded many images recently. Try again in an hour.',
@@ -120,12 +124,20 @@ const MESSAGES: Record<WorkspaceErrorCode, string> = {
   AI_PLATFORM_LIMIT: 'AI has reached its limit for this month. Try again next month, or contact support.',
   AI_DUPLICATE: 'This request was already sent. Check the result, or write a new request.',
   AI_SITE_TOO_LARGE: 'This site is too large for an AI request. Change it in the editor instead.',
+  // P4 S3 (FR-AI-05): these carry `retryAfterSeconds`.
+  AI_RATE_LIMITED: 'You are sending AI requests quickly. Wait a moment and try again.',
+  AI_BUSY: 'AI is busy right now. Try again in a moment. No credits were used.',
+  AI_COOLING_DOWN: 'AI is cooling down. Try again shortly. You can keep editing the site yourself.',
+  AI_FAILURE_LIMIT:
+    'Too many AI requests failed in this workspace today. Try again tomorrow, or contact support.',
 };
 
 export class WorkspaceError extends Error {
   constructor(
     readonly code: WorkspaceErrorCode,
     readonly fieldErrors: Record<string, string> = {},
+    /** For a request that may work later: the value of an HTTP `Retry-After` header (P4 S3). */
+    readonly retryAfterSeconds?: number,
   ) {
     super(MESSAGES[code]);
     this.name = 'WorkspaceError';

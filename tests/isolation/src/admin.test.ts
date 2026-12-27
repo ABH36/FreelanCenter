@@ -67,6 +67,7 @@ const consoleCalls = (p: AdminPrincipal): Array<[string, () => Promise<unknown>]
   ],
   // P4 S2: AI credits.
   ['admin_get_ai_settings', () => console_.aiSettings(p)],
+  ['admin_get_ai_activity', () => console_.aiActivity(p)],
   [
     'admin_set_ai_settings',
     () => console_.setAiSettings(p, { enabled: true, monthlyCapMicros: 1, reason: 'isolation probe' }, null),

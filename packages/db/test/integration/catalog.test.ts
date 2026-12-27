@@ -99,6 +99,7 @@ describe('row-level security coverage', () => {
     expect(tables).toEqual([
       'ai_credit_ledger',
       'ai_jobs',
+      'ai_queue',
       'assets',
       'audit_logs',
       'change_sets',
@@ -282,6 +283,7 @@ describe('functions', () => {
       // P4 S2: AI credits (admin_*_ai_* and ai_*).
       'admin_add_ai_credits',
       'admin_console_state',
+      'admin_get_ai_activity',
       'admin_get_ai_credits',
       'admin_get_ai_settings',
       'admin_get_workspace',
@@ -298,6 +300,7 @@ describe('functions', () => {
       'ai_active_models',
       'ai_credit_balance',
       'ai_reconcile',
+      'ai_request_limits',
       'ai_reserve',
       'ai_settle',
       'allocate_platform_subdomain',
@@ -375,6 +378,7 @@ describe('functions', () => {
       'admin_set_ai_settings',
       'admin_get_ai_credits',
       'admin_add_ai_credits',
+      'admin_get_ai_activity',
     ]) {
       expect(await executors(fn), fn).toEqual(['app_admin']);
     }
@@ -392,6 +396,8 @@ describe('functions', () => {
       'ai_available',
       'ai_close_job',
       'ai_expire_job',
+      'ai_running',
+      'ai_track_provider',
     ]) {
       expect(await executors(fn), fn).toEqual([]);
     }
@@ -400,9 +406,16 @@ describe('functions', () => {
         WHERE n.nspname IN ('app', 'identity') AND has_function_privilege('app_admin', p.oid, 'EXECUTE')`,
     );
     expect(adminFns.every((r) => String(r.proname).startsWith('admin_'))).toBe(true);
-    expect(adminFns).toHaveLength(14);
+    expect(adminFns).toHaveLength(15);
     // P4 S2: members use AI credits only through these.
-    for (const fn of ['ai_active_models', 'ai_credit_balance', 'ai_reserve', 'ai_settle', 'ai_reconcile']) {
+    for (const fn of [
+      'ai_active_models',
+      'ai_credit_balance',
+      'ai_reserve',
+      'ai_settle',
+      'ai_reconcile',
+      'ai_request_limits',
+    ]) {
       expect(await executors(fn), fn).toEqual(['app_user']);
     }
     expect(await executors('record_platform_audit')).toEqual(['app_auth']);

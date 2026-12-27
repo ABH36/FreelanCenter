@@ -1,6 +1,6 @@
 # Phase 4, slice S2: AI credits
 
-**Status:** approved by the Owner on 2026-12-27; live migration applied; not merged yet. **Date:** 2026-12-26 · **Requirements:** FR-AI-04 (ledger, grants, top-ups, blocking), FR-AI-06 (models and prices as data) · **Migration:** `20261226180000_p4_s2_ai_credits` (additive) · **Plan:** `docs/governance/PHASE_4_PLAN.md`
+**Status:** approved by the Owner on 2026-12-27; live migration applied; merged and deployed on 2026-12-27 (PR #142). The production check is open. **Date:** 2026-12-26 · **Requirements:** FR-AI-04 (ledger, grants, top-ups, blocking), FR-AI-06 (models and prices as data) · **Migration:** `20261226180000_p4_s2_ai_credits` (additive) · **Plan:** `docs/governance/PHASE_4_PLAN.md`
 
 **No real model has been called and nothing was spent.** AI stays off on production: the platform switch starts off and no provider key exists (DG-50). Members see their credits but cannot start an AI request yet; that screen is S4.
 
