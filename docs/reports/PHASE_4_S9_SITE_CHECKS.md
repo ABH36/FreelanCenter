@@ -1,6 +1,6 @@
 # Phase 4, slice S9 (part without AI): checks before publishing
 
-**Status:** approved by the Owner 2026-12-27; not merged yet. **Date:** 2026-12-27 · **Requirements:** FR-SEO-04 (partly), FR-AI-09 (rule-based part) · **Migration:** none · **Plan:** `docs/governance/PHASE_4_PLAN.md` (approved by the Owner 2026-12-27)
+**Status:** approved by the Owner 2026-12-27; merged and deployed the same day (PR #147); production check passed. **Date:** 2026-12-27 · **Requirements:** FR-SEO-04 (partly), FR-AI-09 (rule-based part) · **Migration:** none · **Plan:** `docs/governance/PHASE_4_PLAN.md` (approved by the Owner 2026-12-27)
 
 The Publish panel now also tells a freelancer when the name, address or phone on a site does not fit its Business details, and when a text would hurt the business. It needs no AI, no key and no new service, and costs nothing.
 
@@ -76,7 +76,11 @@ Not run locally: template quality (this slice changes no template or renderer); 
 
 ## 6. After the merge
 
-Production check of the Publish panel by the Owner. No migration, no setting, no Inngest change. Nothing has to be published to Live for it.
+No migration, no setting, no Inngest change.
+
+**Production check passed on 2026-12-27, all 8 steps**, on a test project and without publishing. Another number, "No. 1" and unfinished text were reported as "Check". With the WhatsApp number removed, the five buttons in sections were "Must fix" for Live and "Check" for Staging, and the menu and floating buttons only "Check". The new address check found the template's street address on that project. The checks appeared in 0.8 to 1.3 seconds. Both changed fields were put back.
+
+Finding, corrected with this record: without a WhatsApp number the line about the contact form still said that visitors can message on WhatsApp. It now names only the ways that work on the site.
 
 ## 7. Rollback
 

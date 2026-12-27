@@ -226,6 +226,16 @@ describe('runPreflight', () => {
     const r = run(c);
     expect(r.ok).toBe(true);
     expect(rules(r)).toEqual(['form-destination:warning']);
+    // P4 S9 production check: only the ways to reach the business that this site has.
+    const said = () => run(c).checks.find((x) => x.rule === 'form-destination')!.message;
+    expect(said()).toMatch(/Visitors can still call\.$/);
+    (c.business as { whatsapp?: string }).whatsapp = '+919811111112';
+    expect(said()).toMatch(/Visitors can still call or message on WhatsApp\.$/);
+    const { phone } = c.business;
+    delete (c.business as { whatsapp?: string }).whatsapp;
+    delete (c.business as { phone?: string }).phone;
+    expect(said()).toMatch(/later update\)\.$/);
+    c.business.phone = phone;
     (c.pages[0]!.sections[1] as { variant: string }).variant = 'details';
     expect(run(c).checks).toEqual([]);
   });

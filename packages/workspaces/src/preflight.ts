@@ -420,11 +420,12 @@ export function runPreflight(input: {
   // Blocking ones first, so the list starts with what must be fixed.
   limit(linkIssues);
   if (form) {
+    // P4 S9 production check: name only the ways that work on this site (a call button also uses the WhatsApp number).
+    const ways = business.whatsapp ? 'call or message on WhatsApp' : business.phone ? 'call' : null;
     add({
       rule: 'form-destination',
       level: 'warning',
-      message:
-        'The contact form is shown, but its messages are not delivered yet (lead capture comes in a later update). Visitors can still call or message on WhatsApp.',
+      message: `The contact form is shown, but its messages are not delivered yet (lead capture comes in a later update).${ways ? ` Visitors can still ${ways}.` : ''}`,
       where: form,
     });
   }
