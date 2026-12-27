@@ -78,6 +78,7 @@ describe('findPhones', () => {
     'Rs 60000-75000 a month',
     '60000-75000',
     '₹ 9826012345',
+    'Total rupees 9826012345',
     '9,82,60,12,345',
     'Order AB9826012345',
     'GSTIN 23ABCDE1234F1Z5',

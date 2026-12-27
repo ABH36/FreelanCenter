@@ -102,8 +102,10 @@ export function findPhones(raw: string): string[] {
     const digits = value.replace(/\D/g, '');
     if (value.startsWith('+') ? digits.length > 15 : digits.length < 10) continue;
     if (/^\(?0/.test(value) && !value.startsWith('00') && digits.length !== 11) continue;
+    // Only the few characters before the number: reading the whole text again for each number is quadratic.
+    const before = text.slice(Math.max(0, m.index - 12), m.index);
     // "60000-75000" is a range of amounts, and so is anything after a currency sign.
-    if (/^\d+000\s*-\s*\d+000$/.test(value) || MONEY_BEFORE.test(text.slice(0, m.index))) continue;
+    if (/^\d+000\s*-\s*\d+000$/.test(value) || MONEY_BEFORE.test(before)) continue;
     found.push(value.trim());
   }
   return found;

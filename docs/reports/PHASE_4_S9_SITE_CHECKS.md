@@ -66,10 +66,11 @@ Decisions of the Owner (2026-12-27): another phone, name or PIN code only warns,
 
 **First runs that failed:**
 
+- CI of the pull request: the test with the longest hostile text took 1.4 seconds, limit 1 second. The cause was real: on Node 22 the phone check read the whole text again for every number it found. Local runs on Node 24 hid it. It now reads only the characters just before the number, measured on Node 22.
 - End-to-end: 24 passed, 1 failed, 3 did not run. The bank-name test empties the WhatsApp number, and the page's WhatsApp buttons are now a second item to fix. The test puts the number back first; no product code changed.
 - Database integration and workspace services: one test each (237 of 238, 426 of 427), while seven suites and the build ran at the same time. The workspace suite empties the AI waiting list that the database suite was reading, and one test ran into its 60-second limit. Run one after the other, both passed.
 
-The sign-in, host routing, jobs and isolation suites ran before the last change to `site-checks.ts` (speed only); everything that uses this file ran again after it.
+The sign-in, host routing, jobs and isolation suites ran before the last changes to `site-checks.ts` (speed only); the unit and publishing tests ran again after them.
 
 Not run locally: template quality (this slice changes no template or renderer); CI runs it.
 
