@@ -3,10 +3,12 @@ import { Fragment } from 'react';
 import { AI_MAX_CAP_USD } from '@platform/workspaces';
 import { setAiSettingsAction } from '@/app/actions/admin';
 import { ActionForm, SmallButton } from '@/components/action-form';
-import { Field, Panel } from '@/components/ui';
+import { Alert, Field, Panel } from '@/components/ui';
 import { adminService, requireAdmin } from '@/lib/admin';
 import { credits } from '@/lib/credits';
-import { when } from '../admin-ui';
+import { withRequestContext } from '@/lib/workspaces';
+import { type Search, one, when } from '../admin-ui';
+import { AiCost, usd } from './usage';
 
 export const metadata: Metadata = { title: 'AI · Admin' };
 
@@ -18,16 +20,28 @@ function modelState(m: { trips: number; failures: number; openUntil: Date | null
   return m.failures > 0 ? `Working, ${m.failures} recent failures` : 'Working';
 }
 
-const usd = (amount: number) => `$${amount.toFixed(2)}`;
+const CAP_NOTICE = {
+  ok: null,
+  half: "More than half of this month's cap is spent.",
+  high: "More than 80% of this month's cap is spent. At the cap, new AI requests stop until the next month.",
+  full: "This month's cap is spent. New AI requests wait for the next month or a higher cap.",
+};
 
-/** P4 S2 (FR-AI-04): the platform's AI switch and monthly spending cap. Months follow India time. */
-export default async function AdminAiPage() {
+/** P4 S2 (FR-AI-04): the platform's AI switch and monthly spending cap; P4 S7: usage and cost. Months follow India time. */
+export default async function AdminAiPage({ searchParams }: { searchParams: Promise<Search> }) {
   const principal = await requireAdmin();
   const service = await adminService();
-  const [s, activity] = await Promise.all([service.aiSettings(principal), service.aiActivity(principal)]);
+  const sp = await searchParams;
+  const [s, activity, usage] = await Promise.all([
+    service.aiSettings(principal),
+    service.aiActivity(principal),
+    // In a request context, so the audit row of the workspace list carries its correlation id.
+    withRequestContext(() => service.aiUsage(principal, { month: one(sp.month), page: one(sp.page) })),
+  ]);
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">AI</h1>
+      <Alert tone={s.cap.level === 'half' ? 'info' : 'error'}>{CAP_NOTICE[s.cap.level]}</Alert>
       <Panel title="This month">
         <dl className="grid gap-2 text-sm sm:grid-cols-[12rem_1fr]">
           <dt className="text-slate-500">AI is</dt>
@@ -39,7 +53,7 @@ export default async function AdminAiPage() {
           </dd>
           <dt className="text-slate-500">Spent</dt>
           <dd>
-            {usd(s.spentUsd)} of {usd(s.monthlyCapUsd)}
+            {usd(s.spentUsd)} of {usd(s.monthlyCapUsd)} ({s.cap.percent}%)
           </dd>
           <dt className="text-slate-500">Held by running requests</dt>
           <dd>{usd(s.reservedUsd)}</dd>
@@ -68,6 +82,7 @@ export default async function AdminAiPage() {
           ))}
         </dl>
       </Panel>
+      <AiCost usage={usage} />
       <Panel
         title="Change"
         description="Off stops every new AI request at once; a running one still finishes. At the cap, new requests wait for the next month."

@@ -286,9 +286,13 @@ describe('functions', () => {
       'admin_get_ai_activity',
       'admin_get_ai_credits',
       'admin_get_ai_settings',
+      // P4 S7: usage and cost.
+      'admin_get_ai_usage',
+      'admin_get_job_failures',
       'admin_get_workspace',
       // P3 S10a: the abuse report queue.
       'admin_list_abuse_reports',
+      'admin_list_ai_usage',
       'admin_list_audit',
       'admin_list_users',
       'admin_list_workspaces',
@@ -379,6 +383,9 @@ describe('functions', () => {
       'admin_get_ai_credits',
       'admin_add_ai_credits',
       'admin_get_ai_activity',
+      'admin_get_ai_usage',
+      'admin_list_ai_usage',
+      'admin_get_job_failures',
     ]) {
       expect(await executors(fn), fn).toEqual(['app_admin']);
     }
@@ -406,7 +413,7 @@ describe('functions', () => {
         WHERE n.nspname IN ('app', 'identity') AND has_function_privilege('app_admin', p.oid, 'EXECUTE')`,
     );
     expect(adminFns.every((r) => String(r.proname).startsWith('admin_'))).toBe(true);
-    expect(adminFns).toHaveLength(15);
+    expect(adminFns).toHaveLength(18);
     // P4 S2: members use AI credits only through these.
     for (const fn of [
       'ai_active_models',

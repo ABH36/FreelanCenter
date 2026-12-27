@@ -540,6 +540,7 @@ model JobDeadLetter {
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
 
   @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([createdAt])
   @@map("job_dead_letters")
   @@schema("app")
 }
@@ -1064,6 +1065,7 @@ model AiJob {
   @@index([workspaceId, projectId])
   @@index([status, createdAt])
   @@index([workspaceId, createdAt])
+  @@index([period, workspaceId])
   @@map("ai_jobs")
   @@schema("app")
 }

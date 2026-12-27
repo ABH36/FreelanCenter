@@ -74,3 +74,33 @@ export async function makeSteppedUpAdmin(userId: string): Promise<void> {
     await Promise.all([auth.end(), migrator.end(), admin.end()]);
   }
 }
+
+/**
+ * P4 S7: AI requests of three months ago (the nightly check compares only this month and the last), so the usage pages
+ * have figures while no model is connected: 12.5 credits for USD 0.11, and one failed request.
+ * The failure costs a little more in every later run, so on a long-lived database the newest workspace stays on the first
+ * page of the list.
+ */
+export async function addPastAiUsage(p: { workspaceId: string; projectId: string; userId: string }) {
+  const migrator = pool(LOCAL_DATABASE_URLS.migrator);
+  const client = await migrator.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE svc_definer');
+    await client.query(
+      `INSERT INTO app.ai_jobs (workspace_id, project_id, user_id, idempotency_key, period, task, model_id, prompt_id,
+         prompt_version, status, reserved, charged, cost_micros, input_tokens, output_tokens, failure_code, settled_at)
+       SELECT $1, $2, $3, gen_random_uuid(), (app.ai_current_period() - interval '3 months')::date, v.task,
+              'claude-sonnet-5-6', 'site-edit', 1, v.status::app.ai_job_status, 30000, v.charged, v.cost, 1200, 340,
+              v.failure, now()
+         FROM (VALUES ('site-edit', 'succeeded', 12000, 105000, NULL), ('seo', 'succeeded', 500, 5000, NULL),
+                      ('site-edit', 'failed', 0,
+                       (extract(epoch FROM now()) / 1000)::int, 'timeout')) AS v (task, status, charged, cost, failure)`,
+      [p.workspaceId, p.projectId, p.userId],
+    );
+    await client.query('COMMIT');
+  } finally {
+    client.release();
+    await migrator.end();
+  }
+}

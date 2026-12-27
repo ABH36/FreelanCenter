@@ -19,7 +19,7 @@ The flow up to schema and policy validation is `proposeSiteEdit` in `packages/ai
 
 ## Credits, quality and automation
 
-Credit ledger is append-only: reservation, commit or refund with idempotency key; never decrement a mutable balance after model use. The rules, tables and functions are in `docs/reports/PHASE_4_S2_AI_CREDITS.md`: every credit write goes through a fixed database function, and `createAiService().runSiteEdit` in `packages/workspaces` is the only caller of the engine. Limits per member, workspace and platform, fair turns and provider pauses are in ADR-015 and `docs/reports/PHASE_4_S3_AI_LIMITS.md`; the 429 response comes with the route in S4. Evals use fixed fixtures per template/category, schema-validity and regression metrics. Publish-time SEO suggestions are accepted-by-default patches, still editable/audited.
+Credit ledger is append-only: reservation, commit or refund with idempotency key; never decrement a mutable balance after model use. The rules, tables and functions are in `docs/reports/PHASE_4_S2_AI_CREDITS.md`: every credit write goes through a fixed database function, and `createAiService().runSiteEdit` in `packages/workspaces` is the only caller of the engine. Limits per member, workspace and platform, fair turns and provider pauses are in ADR-015 and `docs/reports/PHASE_4_S3_AI_LIMITS.md`; the 429 response comes with the route in S4. Usage per project and task (members, in credits) and the cost of the platform (admins) are in `docs/reports/PHASE_4_S7_AI_USAGE.md`. Evals use fixed fixtures per template/category, schema-validity and regression metrics. Publish-time SEO suggestions are accepted-by-default patches, still editable/audited.
 
 ## Failure rules and evidence
 

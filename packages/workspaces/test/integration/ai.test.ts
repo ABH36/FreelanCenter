@@ -12,6 +12,7 @@ import type { Logger } from '@platform/logger';
 import { createAiService as createService, type AiServiceDeps } from '../../src/ai';
 import { createAiUserLimiter } from '../../src/ai-limits';
 import { createAiReconciler } from '../../src/ai-reconcile';
+import { aiMonths } from '../../src/ai-usage';
 import { WorkspaceError } from '../../src/errors';
 import { site } from '../ai-site';
 import { closeAll, db, projects, unique, workspaceWith } from '../harness';
@@ -308,5 +309,115 @@ describe('the nightly check', () => {
       expect.any(Error),
       expect.objectContaining({ jobMismatches: 1 }),
     );
+  });
+});
+
+describe('usage of a month (FR-AI-11)', () => {
+  const BEFORE = 3;
+  /**
+   * Settled jobs of an earlier month. They have no ledger entries, so they must stay outside the months the nightly
+   * check compares (this one and the last).
+   */
+  async function addJobs(
+    ws: { id: string; owner: { id: string } },
+    projectIds: string[],
+    o: { charged: number; task?: string },
+  ) {
+    const client = await migrator.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE svc_definer');
+      await client.query(
+        `INSERT INTO app.ai_jobs (workspace_id, project_id, user_id, idempotency_key, period, task, model_id, prompt_id,
+           prompt_version, status, reserved, charged, settled_at)
+         SELECT $1, p, $2, gen_random_uuid(), (app.ai_current_period() - make_interval(months => $4))::date, $5,
+                'claude-haiku-5-5', 'site-edit', 1, 'succeeded', 30000, $6, now()
+           FROM unnest($3::uuid[]) p`,
+        [ws.id, ws.owner.id, projectIds, BEFORE, o.task ?? 'seo', o.charged],
+      );
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+  }
+
+  it('adds up the requests by project, without our cost, and agrees with the balance', async () => {
+    const { ws, project, input } = await setup();
+    const { ai } = aiWith({});
+    expect(await ai.usage(ws.owner.id, ws.id)).toMatchObject({
+      total: { requests: 0, failed: 0, credits: 0 },
+      projects: [],
+      otherProjects: null,
+      tasks: [],
+    });
+    await ai.runSiteEdit(ws.owner.id, input());
+    await ai.runSiteEdit(ws.owner.id, input());
+    await aiWith({ status: 400 }).ai.runSiteEdit(ws.owner.id, input());
+    const usage = await ai.usage(ws.owner.id, ws.id);
+    const count = { requests: 3, failed: 1, credits: 2 * COST };
+    expect(usage).toEqual({
+      month: aiMonths()[0],
+      total: count,
+      projects: [{ id: project.id, name: expect.stringContaining('AI project') as string, ...count }],
+      otherProjects: null,
+      tasks: [{ task: 'site-edit', ...count }],
+    });
+    expect(JSON.stringify(usage)).not.toMatch(/cost|usd|micros/i);
+    expect((await ai.credits(ws.owner.id, ws.id)).monthly).toBe(200 - usage.total.credits);
+  });
+
+  it('shows an earlier month on request, by task, and the current one for anything else', async () => {
+    const { ws, project } = await setup();
+    const { ai } = aiWith({});
+    await addJobs(ws, [project.id], { charged: 7_000 });
+    await addJobs(ws, [project.id], { charged: 100, task: 'site-copy' });
+    const months = aiMonths();
+    expect(await ai.usage(ws.owner.id, ws.id, months[BEFORE])).toMatchObject({
+      month: months[BEFORE],
+      total: { requests: 2, credits: 7.1 },
+      tasks: [
+        { task: 'seo', requests: 1, credits: 7 },
+        { task: 'site-copy', requests: 1, credits: 0.1 },
+      ],
+    });
+    for (const other of [undefined, months[0], '1999-01', "x'"])
+      expect(await ai.usage(ws.owner.id, ws.id, other)).toMatchObject({
+        month: months[0],
+        total: { requests: 0 },
+      });
+  });
+
+  it('names the 20 projects that used most and adds up the others', async () => {
+    const { ws, project } = await setup();
+    const ids = [project.id];
+    for (let i = 0; i < 21; i++)
+      ids.push(
+        (
+          await projects.createProject(ws.owner.id, {
+            workspaceId: ws.id,
+            requestKey: randomUUID(),
+            name: unique('Usage'),
+          })
+        ).id,
+      );
+    await addJobs(ws, ids, { charged: 100 });
+    await addJobs(ws, [ids[5]!], { charged: 3_000 });
+    const usage = await aiWith({}).ai.usage(ws.owner.id, ws.id, aiMonths()[BEFORE]);
+    expect(usage.projects).toHaveLength(20);
+    expect(usage.projects[0]).toMatchObject({ id: ids[5], requests: 2, credits: 3.1 });
+    expect(usage.otherProjects).toEqual({ count: 2, requests: 2, failed: 0, credits: 0.2 });
+    expect(usage.total).toEqual({ requests: 23, failed: 0, credits: 5.2 });
+  });
+
+  it('is for owners, admins and editors of this workspace only', async () => {
+    const { ws, project } = await setup(['editor', 'viewer']);
+    const other = await setup();
+    await addJobs(ws, [project.id], { charged: 100 });
+    const { ai } = aiWith({});
+    const month = aiMonths()[BEFORE];
+    expect((await ai.usage(ws.members.editor!.id, ws.id, month)).total.requests).toBe(1);
+    expect(await codeOf(ai.usage(ws.members.viewer!.id, ws.id, month))).toBe('FORBIDDEN');
+    expect(await codeOf(ai.usage(other.ws.owner.id, ws.id, month))).toBe('NOT_FOUND');
+    expect((await ai.usage(other.ws.owner.id, other.ws.id, month)).total.requests).toBe(0);
   });
 });

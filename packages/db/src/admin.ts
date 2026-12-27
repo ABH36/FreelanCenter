@@ -132,6 +132,40 @@ export interface AdminAiCredits {
   monthlyGrant: number;
 }
 
+/** P4 S7: one group of a month's AI requests (model, task, result). Micro-USD and millicredits. */
+export interface AdminAiUsageRow {
+  modelId: string;
+  task: string;
+  status: 'reserved' | 'succeeded' | 'failed' | 'expired';
+  failureCode: string | null;
+  requests: number;
+  charged: number;
+  costMicros: number;
+  /** Calls that got no answer, assumed at their highest cost. */
+  unconfirmedCostMicros: number;
+  inputTokens: number;
+  cacheWriteTokens: number;
+  cacheReadTokens: number;
+  outputTokens: number;
+}
+
+/** P4 S7: one workspace's month; the cost includes unconfirmed calls. */
+export interface AdminAiWorkspaceUsage {
+  workspaceId: string;
+  name: string;
+  slug: string;
+  requests: number;
+  failed: number;
+  charged: number;
+  costMicros: number;
+}
+
+export interface AdminJobFailures {
+  functionId: string;
+  failures: number;
+  lastAt: Date;
+}
+
 export interface AdminDatabaseOptions {
   connectionString: string;
   /** Client-side pool size (Spike B B-3: explicit). Default 3: the console has few concurrent users. */
@@ -198,6 +232,16 @@ export interface AdminDatabase {
   ): Promise<boolean>;
   aiSettings(p: AdminPrincipal): Promise<AdminAiSettings>;
   aiActivity(p: AdminPrincipal): Promise<AdminAiActivity[]>;
+  /** P4 S7: a month (its first day, `YYYY-MM-01`) in groups. */
+  aiUsage(p: AdminPrincipal, period: string): Promise<AdminAiUsageRow[]>;
+  /** P4 S7: that month's workspaces, highest cost first (audited). */
+  listAiUsage(
+    p: AdminPrincipal,
+    input: { period: string; offset: number; limit: number },
+    correlationId: string | null,
+  ): Promise<AdminAiWorkspaceUsage[]>;
+  /** P4 S7: background jobs that gave up in the last 7 days. */
+  jobFailures(p: AdminPrincipal): Promise<AdminJobFailures[]>;
   /** P4 S2: false when nothing changed. Audited with the reason. */
   setAiSettings(
     p: AdminPrincipal,
@@ -499,6 +543,77 @@ export function createAdminDatabase(options: AdminDatabaseOptions): AdminDatabas
         failures: r.failures,
         trips: r.trips,
         openUntil: r.open_until,
+      }));
+    },
+
+    async aiUsage(p, period) {
+      const rows = await query<{
+        model_id: string;
+        task: string;
+        status: AdminAiUsageRow['status'];
+        failure_code: string | null;
+        requests: string;
+        charged: string;
+        cost_micros: string;
+        unconfirmed_cost_micros: string;
+        input_tokens: string;
+        cache_write_tokens: string;
+        cache_read_tokens: string;
+        output_tokens: string;
+      }>('SELECT * FROM app.admin_get_ai_usage($1, $2, $3::date)', [p.userId, p.sessionId, period]);
+      return rows.map((r) => ({
+        modelId: r.model_id,
+        task: r.task,
+        status: r.status,
+        failureCode: r.failure_code,
+        requests: Number(r.requests),
+        charged: Number(r.charged),
+        costMicros: Number(r.cost_micros),
+        unconfirmedCostMicros: Number(r.unconfirmed_cost_micros),
+        inputTokens: Number(r.input_tokens),
+        cacheWriteTokens: Number(r.cache_write_tokens),
+        cacheReadTokens: Number(r.cache_read_tokens),
+        outputTokens: Number(r.output_tokens),
+      }));
+    },
+
+    async listAiUsage(p, input, correlationId) {
+      const rows = await query<{
+        workspace_id: string;
+        name: string;
+        slug: string;
+        requests: string;
+        failed: string;
+        charged: string;
+        cost_micros: string;
+      }>('SELECT * FROM app.admin_list_ai_usage($1, $2, $3::date, $4, $5, $6)', [
+        p.userId,
+        p.sessionId,
+        input.period,
+        input.offset,
+        input.limit,
+        correlationId,
+      ]);
+      return rows.map((r) => ({
+        workspaceId: r.workspace_id,
+        name: r.name,
+        slug: r.slug,
+        requests: Number(r.requests),
+        failed: Number(r.failed),
+        charged: Number(r.charged),
+        costMicros: Number(r.cost_micros),
+      }));
+    },
+
+    async jobFailures(p) {
+      const rows = await query<{ function_id: string; failures: string; last_at: Date }>(
+        'SELECT * FROM app.admin_get_job_failures($1, $2)',
+        [p.userId, p.sessionId],
+      );
+      return rows.map((r) => ({
+        functionId: r.function_id,
+        failures: Number(r.failures),
+        lastAt: r.last_at,
       }));
     },
 

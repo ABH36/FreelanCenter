@@ -15,6 +15,7 @@ import {
 } from '@platform/db/admin';
 import { isUuid } from '@platform/db';
 import { type Logger, getLogContext } from '@platform/logger';
+import { capUse, monthStart, pickAiMonth, summarizeAiCost } from './ai-usage';
 import { WorkspaceError, errorCodes } from './errors';
 import type { Outbox } from './outbox';
 
@@ -27,6 +28,8 @@ export const ADMIN_REASON = { min: 3, max: 500 } as const;
 /** P4 S2: limits of the AI controls; the database checks the same values. */
 export const AI_MAX_CAP_USD = 1_000;
 export const AI_MAX_TOPUP = 1_000;
+/** P4 S7: workspaces on one page of the AI cost list. */
+export const AI_USAGE_PAGE_SIZE = 25;
 const TOTP_CODE = /^\d{6}$/;
 const ACTION_FILTER = /^[a-z][a-z0-9_.]{0,99}$/;
 
@@ -238,6 +241,43 @@ export function createAdminService(deps: AdminServiceDeps) {
         spentUsd: s.spentMicros / 1e6,
         reservedUsd: s.reservedMicros / 1e6,
         updatedAt: s.updatedAt,
+        cap: capUse(s.spentMicros / 1e6, s.monthlyCapMicros / 1e6),
+      };
+    },
+
+    /**
+     * P4 S7 (FR-AI-11, FR-ADM-04): a month's cost, credits, failures and models, and its workspaces with the highest cost
+     * first (audited as a view). An unknown month or page falls back to the current month and the first page.
+     */
+    async aiUsage(p: AdminPrincipal, input: { month?: unknown; page?: unknown } = {}) {
+      const month = pickAiMonth(input.month);
+      const period = monthStart(month);
+      const asked =
+        typeof input.page === 'string' && /^[1-9]\d{0,3}$/.test(input.page) ? Number(input.page) : 1;
+      const [groups, rows, jobFailures] = await Promise.all([
+        db.aiUsage(p, period),
+        db.listAiUsage(
+          p,
+          { period, offset: (asked - 1) * AI_USAGE_PAGE_SIZE, limit: AI_USAGE_PAGE_SIZE + 1 },
+          correlationId(),
+        ),
+        db.jobFailures(p),
+      ]).catch(translate);
+      return {
+        month,
+        page: asked,
+        nextPage: rows.length > AI_USAGE_PAGE_SIZE ? asked + 1 : null,
+        summary: summarizeAiCost(groups),
+        workspaces: rows.slice(0, AI_USAGE_PAGE_SIZE).map((w) => ({
+          id: w.workspaceId,
+          name: w.name,
+          slug: w.slug,
+          requests: w.requests,
+          failed: w.failed,
+          credits: w.charged / 1_000,
+          costUsd: w.costMicros / 1e6,
+        })),
+        jobFailures,
       };
     },
 

@@ -310,3 +310,56 @@ describe('AI credits (P4 S2)', () => {
     await expect(admin.aiCredits(P, WS)).resolves.toEqual({ monthly: 199.5, topup: 0, held: 0 });
   });
 });
+
+describe('AI usage (P4 S7)', () => {
+  const workspace = (n: number) => ({
+    workspaceId: `w${n}`,
+    name: `W${n}`,
+    slug: `w-${n}`,
+    requests: 2,
+    failed: 1,
+    charged: 1_500,
+    costMicros: 20_000,
+  });
+  const usage = (rows: number) => ({
+    aiUsage: vi.fn(async () => []),
+    listAiUsage: vi.fn(async () => Array.from({ length: rows }, (_, i) => workspace(i))),
+    jobFailures: vi.fn(async () => []),
+  });
+
+  it('asks for one more workspace than it shows, to know whether there is a next page', async () => {
+    const more = usage(26);
+    const view = await setup(more).admin.aiUsage(P, { page: '3' });
+    expect(more.listAiUsage).toHaveBeenCalledWith(
+      P,
+      { period: expect.stringMatching(/^\d{4}-\d{2}-01$/) as string, offset: 50, limit: 26 },
+      null,
+    );
+    expect(view).toMatchObject({ page: 3, nextPage: 4 });
+    expect(view.workspaces).toHaveLength(25);
+    expect(view.workspaces[0]).toEqual({
+      id: 'w0',
+      name: 'W0',
+      slug: 'w-0',
+      requests: 2,
+      failed: 1,
+      credits: 1.5,
+      costUsd: 0.02,
+    });
+    expect((await setup(usage(25)).admin.aiUsage(P)).nextPage).toBeNull();
+  });
+
+  it('takes the current month and the first page for anything it does not know', async () => {
+    for (const page of ['0', '-1', '1e3', '99999', 'x', '', undefined]) {
+      const db = usage(0);
+      const view = await setup(db).admin.aiUsage(P, { page, month: "2026-12' OR 1=1" });
+      expect(view.page).toBe(1);
+      expect(db.listAiUsage).toHaveBeenCalledWith(P, expect.objectContaining({ offset: 0 }), null);
+    }
+  });
+
+  it('turns a missing step-up into a typed error', async () => {
+    const db = { ...usage(0), aiUsage: vi.fn(async () => Promise.reject(pgError('42501'))) };
+    expect(await codeOf(setup(db).admin.aiUsage(P))).not.toBe('OK');
+  });
+});
