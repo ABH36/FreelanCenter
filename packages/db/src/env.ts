@@ -81,9 +81,12 @@ export function passwordOf(connectionString: string): string {
   return decodeURIComponent(new URL(connectionString).password);
 }
 
-export function isLocalHost(connectionString: string): boolean {
-  const host = new URL(connectionString).hostname;
+export function isLocalHostName(host: string): boolean {
   return host === '127.0.0.1' || host === 'localhost' || host === '[::1]';
+}
+
+export function isLocalHost(connectionString: string): boolean {
+  return isLocalHostName(new URL(connectionString).hostname);
 }
 
 /** Resolve one URL for a target. `env` never falls back to local values, so a missing key fails loudly. */

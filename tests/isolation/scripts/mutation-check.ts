@@ -1,7 +1,8 @@
 /**
  * Mutation check: proves the isolation suite is not vacuous (SEC-02). Each mutation re-introduces one class of
  * isolation bug as `migrator` on the LOCAL Docker database, runs the suite, requires the named test(s) to fail,
- * and always reverts the mutation. Exit code 1 when a mutation survives or a revert fails.
+ * and always reverts the mutation. Exit code 1 when a mutation survives or could not be tested, when the suite is not
+ * green before and after (every test ran and passed, DG-58: ./report.ts), or when a revert fails.
  *
  *   pnpm --filter @platform/isolation-tests test:mutation
  */
@@ -10,6 +11,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { LOCAL_DATABASE_URLS, isLocalHost } from '../../../packages/db/src/env.ts';
+import { type SuiteRun, type VitestJson, judge, notGreen, readRun } from './report.ts';
 
 interface Mutation {
   name: string;
@@ -162,11 +164,7 @@ const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url));
 // The JSON reporter configured in vitest.config.ts.
 const REPORT = fileURLToPath(new URL('../results/isolation-report.json', import.meta.url));
 
-interface VitestJson {
-  testResults: Array<{ assertionResults: Array<{ fullName: string; status: string }> }>;
-}
-
-function failedTests(): string[] {
+function runSuite(): SuiteRun {
   rmSync(REPORT, { force: true });
   // One command string: no arguments to escape, and Windows needs a shell to find pnpm.cmd.
   spawnSync('pnpm exec vitest run', {
@@ -175,10 +173,7 @@ function failedTests(): string[] {
     shell: true,
   });
   if (!existsSync(REPORT)) throw new Error('vitest wrote no report');
-  const report = JSON.parse(readFileSync(REPORT, 'utf8')) as VitestJson;
-  return report.testResults.flatMap((f) =>
-    f.assertionResults.filter((a) => a.status === 'failed').map((a) => a.fullName),
-  );
+  return readRun(JSON.parse(readFileSync(REPORT, 'utf8')) as VitestJson);
 }
 
 const say = (line: string) => process.stdout.write(`${line}\n`);
@@ -188,35 +183,37 @@ async function main(): Promise<number> {
     throw new Error('mutation check runs on the local stack only');
   const migrator = new pg.Client({ connectionString: LOCAL_DATABASE_URLS.migrator });
   await migrator.connect();
-  let survivors = 0;
+  let killed = 0;
   try {
-    const baseline = failedTests();
-    if (baseline.length > 0) {
-      say(`baseline is not green, fix it first:\n  ${baseline.join('\n  ')}`);
+    const baseline = runSuite();
+    const problems = notGreen(baseline);
+    if (problems.length > 0) {
+      say(`baseline is not green, fix it first:\n  ${problems.join('\n  ')}`);
       return 1;
     }
-    say('baseline: suite green');
+    say(`baseline: suite green (${baseline.ran} tests ran)`);
     for (const m of MUTATIONS) {
       await migrator.query(m.apply);
-      let failed: string[];
+      let run: SuiteRun;
       try {
-        failed = failedTests();
+        run = runSuite();
       } finally {
         await migrator.query(m.revert);
       }
-      const missed = m.mustFail.filter((needle) => !failed.some((name) => name.includes(needle)));
-      if (missed.length > 0) survivors += 1;
-      say(`${missed.length === 0 ? 'KILLED ' : 'SURVIVED'}  ${m.name}  (${failed.length} failing)`);
-      for (const name of failed) say(`           - ${name}`);
-      for (const needle of missed) say(`           expected a failure matching: ${needle}`);
+      const { verdict, missed } = judge(m.mustFail, run, baseline.ran);
+      if (verdict === 'KILLED') killed += 1;
+      say(`${verdict.padEnd(10)}  ${m.name}  (${run.failed.length} failing)`);
+      for (const name of run.failed) say(`            - ${name}`);
+      for (const needle of missed) say(`            expected a failure matching: ${needle}`);
+      for (const reason of run.incomplete) say(`            did not run: ${reason}`);
     }
-    const after = failedTests();
+    const after = notGreen(runSuite(), baseline.ran);
     if (after.length > 0) {
       say(`suite not green after reverting:\n  ${after.join('\n  ')}`);
       return 1;
     }
-    say(`after revert: suite green\n${MUTATIONS.length - survivors}/${MUTATIONS.length} mutations killed`);
-    return survivors === 0 ? 0 : 1;
+    say(`after revert: suite green\n${killed}/${MUTATIONS.length} mutations killed`);
+    return killed === MUTATIONS.length ? 0 : 1;
   } finally {
     await migrator.end();
   }
