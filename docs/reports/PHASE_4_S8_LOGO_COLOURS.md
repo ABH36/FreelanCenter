@@ -1,6 +1,6 @@
 # Phase 4, slice S8 (part without AI): theme colours from a logo
 
-**Status:** approved by the Owner 2026-12-28; production check after the merge. **Date:** 2026-12-28 · **Requirements:** FR-AI-08 (deterministic part) · **Migration:** none · **Plan:** approved by the Owner 2026-12-28
+**Status:** approved by the Owner 2026-12-28; merged and deployed the same day (PR #154); production check done, no defect found, two points not checked there (section 5). **Date:** 2026-12-28 · **Requirements:** FR-AI-08 (deterministic part) · **Migration:** none · **Plan:** approved by the Owner 2026-12-28
 
 A freelancer chooses the client's logo in the theme editor and gets three colour sets made from it. It needs no AI, no key and no image storage, and costs nothing.
 
@@ -53,7 +53,26 @@ Not run locally: template quality (no template or renderer changes); CI runs it.
 
 ## 5. After the merge
 
-Production check by the Owner; the logo file has to be chosen by hand. No migration, no setting, no Inngest change.
+PR #154 was merged as `df9e5b9` on 2026-12-28. Both production deployments were made from that commit and health answered 200. No migration, no setting, no Inngest change.
+
+**Production check on 2026-12-28**, 11 steps in Chrome on the test project "Category Check Salon", without publishing:
+
+| Step                                                                                            | Result                             |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------- |
+| 1, 2: a category stays after saving; the editor says "Wedding / event" (corrections of #151)    | Pass                               |
+| 3, 4: the text and the button; three sets for a logo, and the theme does not change by itself   | Pass                               |
+| 5: "White background" chosen: colours, preview, saved, AA                                       | Pass                               |
+| 6: "Dark background" was expected with a yellow main colour; it was a light blue                | Not as expected; no defect (below) |
+| 7: two times undo gives the first colours back                                                  | Pass                               |
+| 8, 9: neutral sets for a black and white logo; a clear message for a file that is not a picture | Pass                               |
+| 10: a logo of the Owner                                                                         | In part: three sets, not previewed |
+| 11: no request carries the file                                                                 | Pass                               |
+
+**Step 6.** The check used a logo file made for it on the spot, not the prepared one, and the two have different main colours. In the prepared logo yellow covers 69% of the coloured area. In the other one blue came first. The main colour of the logo gets the buttons, and blue has to be lighter to read on a dark background, which the set says. The same code, run locally on a logo with more blue than yellow, gives exactly the colours seen on production (main colour `#4A7FFE`, accent `#FFD60A`); on the prepared logo it gives a yellow main colour (`#FFD60F`).
+
+**Not checked on production:** a logo that is mainly yellow with the dark set (covered by a unit test and by the local run above), and how the sets of a real logo look in the preview.
+
+**Remark, not changed:** on white, yellow as the accent becomes a dark amber (`#CC7B0C`) that does not look like the logo's yellow. This is the rule of section 1: yellow itself cannot be read on white, and the set says that the colour is darker.
 
 ## 6. Rollback
 
