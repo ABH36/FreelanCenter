@@ -26,7 +26,7 @@ Owners, admins and editors write; viewers read. Writes need a writable workspace
 
 **Draft service (P3 S2, `packages/workspaces/src/builder.ts`; design approved 2026-11-14).**
 
-- `createDraftFromTemplate` (FR-PRJ-01) starts revision 1 from the latest published catalogue version, read through `app.catalog_template_for_draft` (app_user only), and records it on the project. Repeating it with the same template is idempotent. Choosing another template while a draft exists is `DRAFT_EXISTS`: switching templates is a later slice.
+- `createDraftFromTemplate` (FR-PRJ-01) starts revision 1 from the latest published catalogue version, read through `app.catalog_template_for_draft` (app_user only), and records it on the project. The business name (DG-48) and category (DG-49, through `siteCategory`) come from the project; without a category the template's stays. Repeating it with the same template is idempotent. Choosing another template while a draft exists is `DRAFT_EXISTS`: switching templates is a later slice.
 - `applyChange` validates a `PatchOperation[]` with `applyPatch`, so the whole `SiteConfig` must stay valid. It requires the edit lock and the expected revision (`DRAFT_CONFLICT` otherwise). A browser-made `changeId` makes a retry idempotent.
 - The change set stores a server-made inverse: a snapshot of the touched parts (business, theme, page title/SEO, page sections).
 - Undo and redo work on one stack per project, at most 50 changes deep. Undo walks back through changes, redo walks forward, and a new change clears redo.

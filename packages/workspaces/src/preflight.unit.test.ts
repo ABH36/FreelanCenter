@@ -272,6 +272,23 @@ describe('runPreflight', () => {
     expect(rules(run(c))).toEqual([]);
   });
 
+  it('DG-49: a site category other than the project says is a warning, on Live too', () => {
+    const category = (projectCategory?: string | null) =>
+      runPreflight({
+        config: base(),
+        kind: 'live',
+        ...(projectCategory === undefined ? {} : { projectCategory }),
+      });
+    const r = category('wedding_event');
+    expect(r.ok).toBe(true);
+    expect(rules(r)).toEqual(['category:warning']);
+    expect(r.checks[0]!.message).toContain('set to "Gym", but the project is "Wedding / event"');
+    for (const same of ['gym', null, undefined]) expect(category(same).checks).toEqual([]);
+    const c = base();
+    c.business.category = 'real-estate';
+    expect(runPreflight({ config: c, kind: 'live', projectCategory: 'real_estate' }).checks).toEqual([]);
+  });
+
   it('hidden sections are not checked; a home page with nothing visible warns', () => {
     const c = base();
     hero(c).props['headline'] = SAMPLE_TEXTS[0]!;

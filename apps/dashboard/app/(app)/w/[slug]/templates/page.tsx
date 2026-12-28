@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { PREVIEW_DAYS, WorkspaceError } from '@platform/workspaces';
+import { PREVIEW_DAYS, WorkspaceError, siteCategory, siteCategoryLabel } from '@platform/workspaces';
 import { createPreviewLinkAction, revokePreviewLinkAction } from '@/app/actions/templates';
 import { ActionForm, CopyLink, SmallButton } from '@/components/action-form';
 import { selectClass } from '@/components/project-ui';
@@ -8,19 +8,6 @@ import { formatIstDate } from '@/lib/time';
 import { currentWorkspace, projectService, requireUserId, templateService } from '@/lib/workspaces';
 
 export const metadata: Metadata = { title: 'Templates' };
-
-const CATEGORY_LABEL: Record<string, string> = {
-  gym: 'Gym',
-  taxi: 'Taxi',
-  'wedding-event': 'Wedding / event',
-  distributor: 'Distributor',
-  salon: 'Salon',
-  clinic: 'Clinic',
-  restaurant: 'Restaurant',
-  coaching: 'Coaching',
-  'real-estate': 'Real estate',
-  generic: 'Other',
-};
 
 const DAYS_LABEL = (d: number) => (d === 1 ? '1 day' : `${d} days`);
 
@@ -55,7 +42,11 @@ export default async function TemplatesPage({
   if (projectId) {
     try {
       const p = await (await projectService()).getProject(userId, ws.id, projectId);
-      prefill = { name: p.name.slice(0, 60), city: (p.city ?? '').slice(0, 40), category: p.category };
+      prefill = {
+        name: p.name.slice(0, 60),
+        city: (p.city ?? '').slice(0, 40),
+        category: siteCategory(p.category),
+      };
     } catch (error) {
       if (!(error instanceof WorkspaceError)) throw error;
     }
@@ -113,7 +104,7 @@ export default async function TemplatesPage({
                 <div>
                   <h2 className="text-lg font-semibold">{t.name}</h2>
                   <p className="text-xs uppercase tracking-wide text-slate-500">
-                    {CATEGORY_LABEL[t.category] ?? t.category}
+                    {siteCategoryLabel(t.category)}
                   </p>
                 </div>
                 {service.previewsConfigured ? (

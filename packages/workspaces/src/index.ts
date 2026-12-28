@@ -67,12 +67,11 @@ export {
   createNotificationService,
   emailWanted,
 } from './notifications';
+export { PROJECT_CATEGORIES, type ProjectCategory, siteCategory, siteCategoryLabel } from './categories';
 export { OUTBOX_EVENTS, type Outbox, type OutboxDeps, SWEEP_BATCH, createOutbox } from './outbox';
 export {
-  PROJECT_CATEGORIES,
   PROJECT_LIMITS,
   type ProjectAuditAction,
-  type ProjectCategory,
   type ProjectDetail,
   type ProjectFilters,
   type ProjectListItem,

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { loadObjectStorageConfig } from '@platform/providers';
 import { BLOCKS, type BlockType, FONTS, editorFormSchemas, sampleSection } from '@platform/schema';
-import { type DraftView, WorkspaceError } from '@platform/workspaces';
+import { type DraftView, WorkspaceError, siteCategory } from '@platform/workspaces';
 import { startDraftAction } from '@/app/actions/builder';
 import { ActionForm } from '@/components/action-form';
 import { Panel } from '@/components/ui';
@@ -61,8 +61,9 @@ export default async function EditorPage({
   if (!draft) {
     // A template made for the project's category comes first (extension check 2026-11-15: a taxi project was turned
     // into a gym site because Gym Bold came first). Any template may still be chosen.
+    const suits = siteCategory(project.category);
     const catalog = (await (await templateService()).catalog(userId, ws.id)).sort(
-      (x, y) => Number(y.category === project.category) - Number(x.category === project.category),
+      (x, y) => Number(y.category === suits) - Number(x.category === suits),
     );
     return (
       <div className="space-y-6">
@@ -80,7 +81,7 @@ export default async function EditorPage({
                 >
                   <h2 className="font-medium">
                     {t.name}
-                    {project.category && t.category === project.category ? (
+                    {suits && t.category === suits ? (
                       <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
                         Recommended for this project
                       </span>

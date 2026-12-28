@@ -30,22 +30,9 @@ import {
 import { notify } from './notifications';
 import { OUTBOX_EVENTS, type Outbox } from './outbox';
 import { createScopedRunner, memberActor, parse, requireId } from './scoped';
+import { PROJECT_CATEGORIES, type ProjectCategory } from './categories';
 import { subdomainLabel } from './slug';
 
-/** FR-TPL-08 taxonomy; templates arrive in P2, the category is already filterable. */
-export const PROJECT_CATEGORIES = {
-  gym: 'Gym',
-  taxi: 'Taxi',
-  wedding_event: 'Wedding / event',
-  distributor: 'Distributor',
-  salon: 'Salon',
-  clinic: 'Clinic',
-  restaurant: 'Restaurant',
-  coaching: 'Coaching',
-  real_estate: 'Real estate',
-  generic: 'Other',
-} as const;
-export type ProjectCategory = keyof typeof PROJECT_CATEGORIES;
 const CATEGORY_KEYS = Object.keys(PROJECT_CATEGORIES) as [ProjectCategory, ...ProjectCategory[]];
 
 /** SEC-09-style abuse limit (placeholder until plans, P6) and list page size. */

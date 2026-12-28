@@ -256,7 +256,7 @@ export function createPublishingService(deps: PublishingServiceDeps) {
     const id = requireId(projectId);
     const project = await tx.project.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, status: true, templateId: true, createdBy: true },
+      select: { id: true, status: true, templateId: true, createdBy: true, category: true },
     });
     if (!project) throw new WorkspaceError('NOT_FOUND');
     return project;
@@ -459,6 +459,7 @@ export function createPublishingService(deps: PublishingServiceDeps) {
           config: draft.config,
           kind,
           template: await templateConfig(tx, project.templateId),
+          projectCategory: project.category,
           hostnames: await addressesOf(tx, project.id),
           brandReview,
         });
@@ -627,6 +628,7 @@ export function createPublishingService(deps: PublishingServiceDeps) {
               config: draft.config,
               kind,
               template: await templateConfig(tx, project.templateId),
+              projectCategory: project.category,
               hostnames,
               brandReview,
             });
