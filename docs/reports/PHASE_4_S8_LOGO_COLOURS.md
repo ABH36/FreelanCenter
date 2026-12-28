@@ -1,6 +1,6 @@
 # Phase 4, slice S8 (part without AI): theme colours from a logo
 
-**Status:** built; waiting for the Owner's approval. **Date:** 2026-12-28 · **Requirements:** FR-AI-08 (deterministic part) · **Migration:** none · **Plan:** approved by the Owner 2026-12-28
+**Status:** approved by the Owner 2026-12-28; production check after the merge. **Date:** 2026-12-28 · **Requirements:** FR-AI-08 (deterministic part) · **Migration:** none · **Plan:** approved by the Owner 2026-12-28
 
 A freelancer chooses the client's logo in the theme editor and gets three colour sets made from it. It needs no AI, no key and no image storage, and costs nothing.
 
