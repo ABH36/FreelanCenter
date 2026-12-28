@@ -599,6 +599,90 @@ test('A changes the theme with a palette, gets a contrast warning for a bad colo
   await expect(page.getByRole('textbox', { name: /^Primary ·/ })).toHaveValue(before);
 });
 
+// P4 S8 (FR-AI-08 without AI): the theme's colours from a logo file, read in the browser and sent nowhere.
+test('A takes the theme colours from a logo; nothing changes before the choice, and the file stays on the device', async () => {
+  test.setTimeout(180_000);
+  const page = a.page;
+  await page.goto(`/w/${a.slug}/projects/${projectId}/editor`);
+  const nav = page.getByRole('navigation', { name: 'Site parts' });
+  const status = page.getByTestId('save-status');
+  await expect(nav.getByRole('button', { name: 'Theme', exact: true })).toBeEnabled({ timeout: 30_000 });
+  await nav.getByRole('button', { name: 'Theme', exact: true }).click();
+  const primary = page.getByRole('textbox', { name: /^Primary ·/ });
+  await expect(primary).toBeEnabled({ timeout: 30_000 });
+  const before = await primary.inputValue();
+  const file = page.getByLabel(/^Choose (a|another) logo$/);
+  const sets = page.getByRole('list', { name: 'Colour sets from your logo' });
+
+  // Not a picture, and a format browsers do not all read: said plainly.
+  await file.setInputFiles({
+    name: 'broken.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('not a picture'),
+  });
+  await expect(page.getByRole('alert').filter({ hasText: 'could not be opened as a picture' })).toBeVisible();
+  await file.setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') });
+  await expect(page.getByRole('alert').filter({ hasText: 'Choose a PNG, JPEG or WebP file.' })).toBeVisible();
+  await expect(sets).toHaveCount(0);
+
+  // A yellow sign with a blue bar on white paper. Every request from here to the choice is watched.
+  const bar = await sharp({ create: { width: 600, height: 80, channels: 3, background: '#1D4ED8' } })
+    .png()
+    .toBuffer();
+  const logo = await sharp({ create: { width: 800, height: 400, channels: 3, background: '#FFFFFF' } })
+    .composite([
+      {
+        input: await sharp({ create: { width: 600, height: 200, channels: 3, background: '#FFD60A' } })
+          .png()
+          .toBuffer(),
+        left: 100,
+        top: 40,
+      },
+      { input: bar, left: 100, top: 260 },
+    ])
+    .png()
+    .toBuffer();
+  const sent: string[] = [];
+  const watch = (r: { method(): string; url(): string; postDataBuffer(): Buffer | null }) => {
+    if (r.method() !== 'GET' && (r.postDataBuffer()?.includes('sign.png') || /59090/.test(r.url())))
+      sent.push(r.url());
+  };
+  page.on('request', watch);
+  await file.setInputFiles({ name: 'sign.png', mimeType: 'image/png', buffer: logo });
+  await expect(sets.getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByRole('img', { name: 'Your logo, sign.png' })).toBeVisible();
+  await expect(page.getByText('#FFD60A', { exact: true })).toBeVisible();
+  await expect(page.getByText('#1D4ED8', { exact: true })).toBeVisible();
+  const white = sets.getByRole('listitem').filter({ hasText: 'White background' });
+  await expect(white).toContainText('One logo colour is darker here than in the logo');
+  await expect(primary).toHaveValue(before);
+  const axe = await new AxeBuilder({ page })
+    .exclude('iframe[title="Site preview"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(axe.violations.map((v) => v.id)).toEqual([]);
+
+  // Chosen with the keyboard: saved, shown in the preview, easy to read; Undo brings the old colours back.
+  await sets.getByRole('button', { name: 'Use Dark background' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(primary).toHaveValue('#FFD60A');
+  await expect(status).toHaveText('All changes saved', { timeout: 30_000 });
+  await expect(sets.getByRole('button', { name: 'Dark background is in use' })).toBeDisabled();
+  await expect(page.getByText('All colour pairs are easy to read (WCAG AA).')).toBeVisible();
+  const background = await page.getByRole('textbox', { name: /^Background ·/ }).inputValue();
+  const rgb = [1, 3, 5].map((n) => Number.parseInt(background.slice(n, n + 2), 16)).join(', ');
+  await expect(page.frameLocator('iframe[title="Site preview"]').locator('.pb-root').first()).toHaveCSS(
+    'background-color',
+    `rgb(${rgb})`,
+    { timeout: 30_000 },
+  );
+  page.off('request', watch);
+  expect(sent).toEqual([]);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(status).toHaveText(/^Undone/, { timeout: 30_000 });
+  await expect(primary).toHaveValue(before);
+});
+
 // P3 S6 (FR-BLD-05, SEC-08): the image library. A photo is uploaded straight to storage with a signed URL, checked and
 // re-encoded by the server (WebP widths, no metadata), chosen as the logo and shown in the preview from the asset
 // origin. A file that only pretends to be a photo is refused with the server's reason.

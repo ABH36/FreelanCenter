@@ -8,6 +8,7 @@
 import { useId } from 'react';
 import { THEME_PALETTES, contrastChecks, type ThemeColors } from '@platform/ui/color';
 import type { DraftView } from '@platform/workspaces';
+import { LogoColorPicker } from './logo-colors';
 import { humanize } from './schema-form';
 
 type Theme = DraftView['config']['theme'];
@@ -162,6 +163,11 @@ export function ThemeForm({
             ))}
           </div>
         </div>
+        <LogoColorPicker
+          current={theme.colors as ThemeColors}
+          onChoose={(colors) => set({ colors })}
+          disabled={disabled}
+        />
         {COLOR_KEYS.map((key) => (
           <ColorField
             key={key}
