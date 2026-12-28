@@ -64,7 +64,9 @@ export default async function MembersPage({ params }: { params: Promise<{ slug: 
                         action={changeRoleAction}
                         hidden={{ workspaceId: ws.id, membershipId: m.membershipId }}
                       >
+                        {/* The key: see the project's category (a list goes back to the old value after saving). */}
                         <select
+                          key={m.role}
                           name="role"
                           defaultValue={m.role}
                           aria-label={`Role of ${m.name}`}

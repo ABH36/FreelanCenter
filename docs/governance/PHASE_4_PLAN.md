@@ -15,7 +15,7 @@ One pull request each, in this order. Each slice follows the Owner's steps: plan
 | S2    | Credit ledger, AI jobs, model table, platform limits | FR-AI-04            | Yes       | Built with a stubbed model; merged and deployed 2026-12-27 (PR #142)                 |
 | S3    | Rate limits, queue, circuit breaker                  | FR-AI-05            | Yes       | Built with a stubbed model; merged and deployed 2026-12-27 (PR #143)                 |
 | S4    | Prompt panel, diff, Accept and Reject                | FR-AI-01            | No        | **On hold**: needs S0 live and the production key                                    |
-| S5    | Copy in English, Hindi and Hinglish; category fix    | FR-AI-02, DG-49     | No        | **On hold**: needs S4. The category fix (no AI) is built, waiting for approval       |
+| S5    | Copy in English, Hindi and Hinglish; category fix    | FR-AI-02, DG-49     | No        | **On hold**: needs S4. The category fix (no AI) is live (PR #149, 2026-12-28)        |
 | S6    | Autopilot SEO after publish                          | FR-AI-07            | Yes       | **On hold**: needs S4                                                                |
 | S7    | Usage and admin cost dashboards                      | FR-AI-11, ADM-04    | Yes       | Built before S4 (needs no paid credits); merged and deployed 2026-12-27 (PR #145)    |
 | S8    | Theme colours from a logo                            | FR-AI-08            | No        | The deterministic part needs no AI; the AI fallback is **on hold**                   |

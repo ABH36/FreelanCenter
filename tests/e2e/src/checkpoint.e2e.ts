@@ -1362,6 +1362,19 @@ test('the template for the project’s category is recommended, and the site kee
   await page.getByLabel('Category').selectOption('wedding_event');
   await page.getByRole('button', { name: 'Create project' }).click();
   await page.waitForURL(/\/projects\/[0-9a-f-]{36}$/);
+
+  // Production check 2026-12-28: after "Saved." the list went back to the old category until a reload, and saving
+  // again would have stored the old one.
+  const projectCategory = page.getByLabel('Category');
+  for (const value of ['salon', 'wedding_event']) {
+    await projectCategory.selectOption(value);
+    const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.ok());
+    await page.getByRole('button', { name: 'Save details' }).click();
+    await (await saved).finished();
+    await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
+    await expect(projectCategory).toHaveValue(value);
+  }
+
   await page.getByRole('link', { name: 'Edit site' }).click();
   await expect(page.getByRole('heading', { name: 'Choose a template' })).toBeVisible();
   const cards = page
@@ -1377,6 +1390,7 @@ test('the template for the project’s category is recommended, and the site kee
   const category = page.getByRole('combobox', { name: 'Category' });
   await expect(category).toBeEnabled({ timeout: 30_000 });
   await expect(category).toHaveValue('wedding-event');
+  await expect(category.locator('option:checked')).toHaveText('Wedding / event');
 
   const nav = page.getByRole('navigation', { name: 'Site parts' });
   const checks = page.getByRole('list', { name: 'Checks' });

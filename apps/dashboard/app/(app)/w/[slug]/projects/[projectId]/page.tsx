@@ -125,7 +125,9 @@ export default async function ProjectPage({
               <label htmlFor="category" className="block text-sm font-medium">
                 Category
               </label>
+              {/* The key: React puts a form back after saving, and a list would go back to the value before it. */}
               <select
+                key={project.category ?? ''}
                 id="category"
                 name="category"
                 defaultValue={project.category ?? ''}

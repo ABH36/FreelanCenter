@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Workspaces, membership, invitations and their authorization (module 01/02, P1 S5). Server-only services",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./categories": "./src/categories.ts"
   },
   "scripts": {
     "lint": "eslint .",
