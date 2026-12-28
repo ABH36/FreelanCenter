@@ -72,6 +72,7 @@ Owners, admins and editors write; viewers read. Writes need a writable workspace
 **Theme editor (P3 S5, FR-BLD-04).** The editor has a "Theme" part with these controls:
 
 - **Colours:** a picker and a hex field for each colour, plus palette buttons (`THEME_PALETTES`, every palette passes AA).
+- **Colours from a logo (P4 S8, FR-AI-08 without AI):** a logo file is read in the browser (`logo-colors.tsx`; not uploaded) and `@platform/ui/logo-colors` proposes three sets that pass AA with every button style. Choosing one is a normal theme change.
 - **Fonts:** heading and body fonts from the allow-list. On a Hindi site, fonts without Hindi letters are marked.
 - **Text size, spacing and radius.**
 - **Buttons:** style, shape and hover.
