@@ -10,6 +10,7 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run --config vitest.unit.config.ts",
     "test:isolation": "vitest run",
     "test:mutation": "node scripts/mutation-check.ts"
   },
