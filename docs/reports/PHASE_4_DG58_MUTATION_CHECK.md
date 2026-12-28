@@ -1,6 +1,6 @@
 # DG-58: the mutation check says only what it has seen
 
-**Status:** built; waiting for the Owner's approval. **Date:** 2026-12-28 · **Requirements:** SEC-02 (evidence), NFR-MAINT-01 · **Migration:** none · **Plan:** approved by the Owner 2026-12-28
+**Status:** approved by the Owner 2026-12-28; DG-58 closed with the merge. **Date:** 2026-12-28 · **Requirements:** SEC-02 (evidence), NFR-MAINT-01 · **Migration:** none · **Plan:** approved by the Owner 2026-12-28
 
 Test tooling only. Nothing in the product, the live database or the settings changes, and it costs nothing.
 
