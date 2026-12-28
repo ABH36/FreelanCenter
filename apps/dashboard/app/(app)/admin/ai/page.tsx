@@ -90,7 +90,9 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
         <ActionForm action={setAiSettingsAction} hidden={{}} className="flex max-w-md flex-col gap-3">
           <label className="block text-sm font-medium">
             AI
+            {/* The key: without it the list goes back to the old value after saving. */}
             <select
+              key={s.enabled ? 'on' : 'off'}
               name="enabled"
               defaultValue={s.enabled ? 'on' : 'off'}
               className="mt-1 block w-full rounded-[var(--radius-base)] border border-slate-300 bg-white px-3 py-2 text-sm"

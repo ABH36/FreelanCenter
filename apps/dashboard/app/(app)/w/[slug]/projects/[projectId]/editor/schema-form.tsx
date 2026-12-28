@@ -6,6 +6,8 @@
  * schema; this form only shapes the input and shows the server's field errors next to the right field.
  */
 import { useId, type ReactNode } from 'react';
+import { CATEGORIES } from '@platform/schema';
+import { siteCategoryLabel } from '@platform/workspaces/categories';
 import { AddImageButton, ImageField, type ImageRef } from './assets';
 
 export interface JsonSchema {
@@ -39,6 +41,12 @@ export function humanize(key: string): string {
     .map((w) => ACRONYMS[w.toLowerCase()] ?? w.toLowerCase());
   const first = words[0] ?? key;
   return [first.charAt(0).toUpperCase() + first.slice(1), ...words.slice(1)].join(' ');
+}
+
+/** Business categories have names of their own ("Wedding / event"), the same as on the project's page. */
+function optionLabel(option: string, options: readonly string[]): string {
+  const categories = options.every((o) => (CATEGORIES as readonly string[]).includes(o));
+  return categories ? siteCategoryLabel(option) : humanize(option);
 }
 
 type Kind = 'string' | 'enum' | 'boolean' | 'number' | 'object' | 'array' | 'rich' | 'image' | 'unsupported';
@@ -228,7 +236,7 @@ export function SchemaField({
             {required ? null : <option value="">None</option>}
             {schema.enum!.map((option) => (
               <option key={option} value={option}>
-                {humanize(option)}
+                {optionLabel(option, schema.enum!)}
               </option>
             ))}
           </select>
