@@ -1,6 +1,6 @@
 # DG-49: the salon template
 
-**Status:** built, waiting for the Owner's approval. **Date:** 2026-12-29 · **Requirements:** FR-TPL-08, FR-TPL-10, FR-TPL-11 · **Migration:** none; one new template is written to the live catalogue after the merge, with an OK of its own · **Plan:** approved by the Owner 2026-12-29
+**Status:** approved by the Owner 2026-12-29; live catalogue and production check after the merge. **Date:** 2026-12-29 · **Requirements:** FR-TPL-08, FR-TPL-10, FR-TPL-11 · **Migration:** none; one new template is written to the live catalogue after the merge, with an OK of its own · **Plan:** approved by the Owner 2026-12-29
 
 A salon project had to start from the gym template. "Salon Glow" is the fourth built-in template and the first one for salons. It needs no AI, no key and no image storage, and costs nothing.
 
