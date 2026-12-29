@@ -1,4 +1,4 @@
-// Lighthouse mobile budgets on the three built-in templates (SRS NFR-PERF-01, NFR-A11Y; Phase 2 exit):
+// Lighthouse mobile budgets on the built-in templates (SRS NFR-PERF-01, NFR-A11Y; Phase 2 exit):
 // performance >= 90, accessibility >= 95, SEO >= 95, best practices >= 95; median of RUNS runs per template.
 import { spawn } from 'node:child_process';
 import process from 'node:process';
@@ -23,7 +23,7 @@ const get = (path, host) =>
 
 const PORT = Number(process.env.QUALITY_PORT ?? 4010);
 const RUNS = Number(process.env.LH_RUNS ?? 3);
-const SLUGS = ['gym-bold', 'taxi-quick', 'wedding-royal'];
+const SLUGS = ['gym-bold', 'taxi-quick', 'wedding-royal', 'salon-glow'];
 const BUDGET = { performance: 90, accessibility: 95, seo: 95, 'best-practices': 95 };
 const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 

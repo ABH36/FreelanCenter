@@ -12,6 +12,7 @@ import {
   renderSections,
   resolveCta,
   resolveHref,
+  whatsappHref,
   type BlockDefinition,
   type BlockErrorInfo,
 } from './index';
@@ -222,6 +223,16 @@ describe('CTA and links', () => {
     });
     expect(resolveCta({ label: 'L', action: 'link', target: 'https://example.com' }, biz)?.external).toBe(
       true,
+    );
+  });
+  it('a salon visitor starts with a booking message, in the language of the site', () => {
+    const salon = { ...biz, name: 'Fern', category: 'salon' as const };
+    const message = (href: string) => new URL(href).searchParams.get('text');
+    expect(message(resolveCta({ label: 'B', action: 'whatsapp' }, salon)!.href)).toBe(
+      'Hi Fern, I would like to book an appointment for ___ on ___ at ___.',
+    );
+    expect(message(whatsappHref('919800000001', salon, 'hi'))).toBe(
+      'नमस्ते Fern, मुझे ___ के लिए ___ को ___ बजे अपॉइंटमेंट चाहिए।',
     );
   });
   it('returns null (so no dead button is rendered) when the contact detail is missing or the target unsafe', () => {

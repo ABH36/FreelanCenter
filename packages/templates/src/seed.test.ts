@@ -25,8 +25,13 @@ describe('seed file (reviewable content of the built-in templates)', () => {
   it('builds a valid seed with one entry per built-in template, each with a distinct hash', () => {
     const seed = buildSeed();
     expect(seed.format).toBe(1);
-    expect(seed.templates.map((t) => t.slug)).toEqual(['gym-bold', 'taxi-quick', 'wedding-royal']);
-    expect(new Set(seed.templates.map((t) => t.contentHash)).size).toBe(3);
+    expect(seed.templates.map((t) => t.slug)).toEqual([
+      'gym-bold',
+      'taxi-quick',
+      'wedding-royal',
+      'salon-glow',
+    ]);
+    expect(new Set(seed.templates.map((t) => t.contentHash)).size).toBe(4);
     for (const t of seed.templates) {
       expect(t.slug).toMatch(/^[a-z0-9][a-z0-9-]{0,39}$/);
       expect(t.schemaVersion).toBe('1.0');

@@ -51,7 +51,9 @@ export function whatsappHref(
         ? 'whatsappTaxi'
         : business.category === 'wedding-event'
           ? 'whatsappEvent'
-          : 'whatsappGreeting';
+          : business.category === 'salon'
+            ? 'whatsappSalon'
+            : 'whatsappGreeting';
   const text = t(locale, key, { name: business.name, plan: plan ?? '' });
   return `https://wa.me/${digitsOnly}?text=${encodeURIComponent(text)}`;
 }

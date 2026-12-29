@@ -1457,6 +1457,17 @@ test('the template for the project’s category is recommended, and the site kee
     await (await saved).finished();
     await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
     await expect(projectCategory).toHaveValue(value);
+    if (value !== 'salon') continue;
+    // DG-49: a salon is offered the salon template first.
+    const editSite = page.getByRole('link', { name: 'Edit site' });
+    await editSite.click();
+    const first = page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('button', { name: /^Start with / }) });
+    await expect(first.first()).toContainText('Salon Glow');
+    await expect(first.first()).toContainText('Recommended for this project');
+    await page.goBack();
+    await expect(projectCategory).toHaveValue(value);
   }
 
   await page.getByRole('link', { name: 'Edit site' }).click();

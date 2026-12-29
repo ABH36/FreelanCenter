@@ -1,5 +1,5 @@
 /**
- * WCAG 2.1 A/AA on the three built-in templates and on a gallery of every block variant under each template's theme,
+ * WCAG 2.1 A/AA on the built-in templates and on a gallery of every block variant under each template's theme,
  * in English and Hindi, mobile and desktop (SRS NFR-A11Y, FR-TPL): zero axe violations.
  */
 import AxeBuilder from '@axe-core/playwright';
