@@ -22,6 +22,8 @@ afterAll(async () => {
   await Promise.all([migrator.end(), visitor.end()]);
 });
 
+const SLUGS = ['gym-bold', 'taxi-quick', 'wedding-royal', 'salon-glow'];
+
 describe('content hash', () => {
   it('matches the golden value of @platform/templates', () => {
     const config = { b: [1, { z: true, a: null }], a: 'x', c: { y: 2, x: 1 } };
@@ -33,9 +35,9 @@ describe('content hash', () => {
 });
 
 describe('verifySeed', () => {
-  it('accepts the committed seed file: three built-in templates with matching hashes', () => {
+  it('accepts the committed seed file: the built-in templates with matching hashes', () => {
     const seed = verifySeed(real());
-    expect(seed.templates.map((t) => t.slug)).toEqual(['gym-bold', 'taxi-quick', 'wedding-royal']);
+    expect(seed.templates.map((t) => t.slug)).toEqual(SLUGS);
   });
 
   it('refuses tampered, malformed and oversized input before anything is sent', () => {
@@ -63,12 +65,12 @@ describe('verifySeed', () => {
 });
 
 describe('applySeed against the database', () => {
-  it('writes the three built-ins, is a no-op the second time, and exposes them through the catalogue', async () => {
+  it('writes the built-ins, is a no-op the second time, and exposes them through the catalogue', async () => {
     const seed = verifySeed(real());
     const client = await migrator.connect();
     try {
       const first = await applySeed(client, seed);
-      expect(first.map((o) => o.slug)).toEqual(['gym-bold', 'taxi-quick', 'wedding-royal']);
+      expect(first.map((o) => o.slug)).toEqual(SLUGS);
       const second = await applySeed(client, seed);
       expect(second.every((o) => !o.created)).toBe(true);
       expect(second.map((o) => o.version)).toEqual(first.map((o) => o.version));
@@ -77,10 +79,12 @@ describe('applySeed against the database', () => {
       client.release();
     }
     const { rows } = await visitor.query(
-      `SELECT slug, category FROM app.list_catalog_templates() WHERE slug IN ('gym-bold','taxi-quick','wedding-royal') ORDER BY slug`,
+      `SELECT slug, category FROM app.list_catalog_templates() WHERE slug = ANY($1) ORDER BY slug`,
+      [SLUGS],
     );
     expect(rows).toEqual([
       { slug: 'gym-bold', category: 'gym' },
+      { slug: 'salon-glow', category: 'salon' },
       { slug: 'taxi-quick', category: 'taxi' },
       { slug: 'wedding-royal', category: 'wedding-event' },
     ]);

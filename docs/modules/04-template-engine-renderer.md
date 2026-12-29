@@ -21,6 +21,10 @@ Theme tokens compile to CSS variables; no runtime stylesheet rebuilding. Rendere
 
 `templates` (identity, status, owner) and `template_versions` (the immutable content: SiteConfig and onboarding manifest). `workspace_id` NULL is a platform built-in; otherwise a private template of that workspace (marketplace templates, P6, will be non-NULL with visibility `marketplace`). Tenants read and write only their own private templates (RLS, editor roles); built-ins are written by `app.operator_publish_builtin_template` (migrator only, audited, idempotent by content hash) through `pnpm --filter @platform/db db:seed-templates` from the reviewed seed file `packages/templates/seed/builtin-templates.json`. The catalogue is read through `app.list_catalog_templates()` and `app.get_catalog_template(id, version?)`, executable by tenants and visitors. Versions are numbered 1, 2, 3 without gaps and cannot be changed or deleted.
 
+## Built-in templates
+
+Gym Bold, Taxi Quick, Wedding Royal (P2) and Salon Glow (DG-49, built 2026-12-29, live after its own step). Authored in `packages/templates/src`, written to a database by `db:seed-templates`. Salon Glow is made to look finished without photos: its gallery section is `visible: false` until the site has pictures. The WhatsApp button opens with a message for the site's category (gym, taxi, wedding/event, salon; a general one for the others).
+
 ## Failure/security rules
 
 - Reject unknown block types, unsafe URLs, unsupported fonts and malformed config.

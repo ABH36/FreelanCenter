@@ -19,7 +19,7 @@ export function section(
   type: string,
   variant: string,
   props: unknown,
-  extra: Pick<SectionInput, 'style' | 'motion'> = {},
+  extra: Pick<SectionInput, 'style' | 'motion'> & { visible?: boolean } = {},
 ): SectionInput {
   return { id, type, variant, visible: true, props, ...extra };
 }

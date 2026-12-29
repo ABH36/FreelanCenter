@@ -1,5 +1,5 @@
 /**
- * P2 S5a evidence (FR-TPL-08/10/11, ADR-004 acceptance): three distinct, valid, accessible, renderable templates built
+ * P2 S5a evidence (FR-TPL-08/10/11, ADR-004 acceptance): distinct, valid, accessible, renderable templates built
  * only from the block registry, each with a working onboarding manifest.
  */
 import { describe, expect, it } from 'vitest';
@@ -140,9 +140,9 @@ describe.each(BUILT_IN_TEMPLATES.map((t) => [t.id] as const))('template %s', (id
 describe('the set of reference templates (FR-TPL-10)', () => {
   const all = BUILT_IN_TEMPLATES.map((t) => parsedTemplate(t.id));
 
-  it('are exactly Gym, Taxi and Event/Wedding, with unique ids', () => {
-    expect(all.map((t) => t.category).sort()).toEqual(['gym', 'taxi', 'wedding-event']);
-    expect(new Set(all.map((t) => t.id)).size).toBe(3);
+  it('are exactly Gym, Taxi, Event/Wedding and Salon, with unique ids', () => {
+    expect(all.map((t) => t.category).sort()).toEqual(['gym', 'salon', 'taxi', 'wedding-event']);
+    expect(new Set(all.map((t) => t.id)).size).toBe(all.length);
   });
 
   it('are visibly distinct: palette, fonts, hero layout, button shape, page count and section mix', () => {
@@ -153,15 +153,29 @@ describe('the set of reference templates (FR-TPL-10)', () => {
     );
     const backgrounds = new Set(all.map((t) => t.config.theme.colors.background));
     const shapes = new Set(all.map((t) => t.config.theme.buttons.shape));
-    expect([colours.size, headings.size, heroes.size, backgrounds.size, shapes.size]).toEqual([
-      3, 3, 3, 3, 3,
-    ]);
+    expect([colours.size, headings.size, backgrounds.size]).toEqual([all.length, all.length, all.length]);
+    // There are three hero layouts and three button shapes; all of them are used.
+    expect([heroes.size, shapes.size]).toEqual([3, 3]);
     const signatures = new Set(
       all.map((t) =>
         t.config.pages.flatMap((p) => p.sections.map((s) => `${s.type}/${s.variant}`)).join(','),
       ),
     );
-    expect(signatures.size).toBe(3);
+    expect(signatures.size).toBe(all.length);
+  });
+
+  it('Salon Glow looks finished without photos: no empty picture boxes, and the gallery can be turned on', () => {
+    const { config } = all.find((t) => t.id === 'salon-glow')!;
+    const html = (c: unknown) => {
+      const r = renderDocument({ config: c, path: '/', origin: ORIGIN, mode: 'public' });
+      if (r.kind !== 'page') throw new Error(r.kind);
+      return r.html;
+    };
+    const emptyBoxes = (out: string) => out.match(/class="pb-image pb-image--placeholder/g)?.length ?? 0;
+    expect(emptyBoxes(html(config))).toBe(0);
+    const shown = structuredClone(config);
+    shown.pages[0]!.sections.find((s) => s.id === 'work')!.visible = true;
+    expect(emptyBoxes(html(shown))).toBe(6);
   });
 
   it('together exercise most of the block catalog, with no block-specific code in any template', () => {
@@ -172,7 +186,7 @@ describe('the set of reference templates (FR-TPL-10)', () => {
 
   it('use only fonts that cover the template language and the platform allow-list', () => {
     for (const t of all) {
-      expect(['Poppins', 'Inter', 'Montserrat', 'Open Sans', 'Playfair Display', 'Lato']).toContain(
+      expect(['Poppins', 'Inter', 'Montserrat', 'Open Sans', 'Playfair Display', 'Lato', 'Hind']).toContain(
         t.config.theme.typography.heading,
       );
     }
