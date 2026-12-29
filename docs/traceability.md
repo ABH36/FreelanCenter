@@ -74,7 +74,7 @@
 | FR-TPL-07 | M | Schema versioning + migrations with tests. | Implemented, phase approved (P2; PHASE_2_REPORT.md) |
 | FR-TPL-08 | M | Template categories/taxonomy (gym, taxi, wedding/event, distributor, salon, clinic, restaurant, coaching, real | Implemented, phase approved (P2; PHASE_2_REPORT.md) |
 | FR-TPL-09 | M | Pitch/Preview mode: public, login-free, shareable preview of a template with demo data (optionally personalise | Implemented, phase approved (P2; PHASE_2_REPORT.md) |
-| FR-TPL-10 | M | At least 3 reference templates by end of P2 (Gym, Taxi, Event/Wedding); ≥ 10 at launch; each scores Lighthouse | Implemented, phase approved (P2; PHASE_2_REPORT.md): 3 reference templates within the Lighthouse budgets; at least 10 by launch |
+| FR-TPL-10 | M | At least 3 reference templates by end of P2 (Gym, Taxi, Event/Wedding); ≥ 10 at launch; each scores Lighthouse | Implemented, phase approved (P2; PHASE_2_REPORT.md): 4 built-in templates (the salon one since 2026-12-29, DG-49) within the Lighthouse budgets; at least 10 by launch |
 | FR-TPL-11 | M | Each template ships an onboarding manifest: the list of fields the client must supply, each mapped to a config | Implemented, phase approved (P2; PHASE_2_REPORT.md) |
 | FR-SEO-01 | M | Server-rendered meta tags, canonical, OpenGraph/Twitter cards per page. | Implemented, phase approved (P2; PHASE_2_REPORT.md) |
 | FR-SEO-02 | M | `LocalBusiness` (and category-specific subtypes, e.g., `ExerciseGym`, `TaxiService`, `EventPlanner`) JSON-LD g | Implemented, phase approved (P2; PHASE_2_REPORT.md); page titles and descriptions checked in preflight since P3 |

@@ -23,7 +23,7 @@ Theme tokens compile to CSS variables; no runtime stylesheet rebuilding. Rendere
 
 ## Built-in templates
 
-Gym Bold, Taxi Quick, Wedding Royal (P2) and Salon Glow (DG-49, built 2026-12-29, live after its own step). Authored in `packages/templates/src`, written to a database by `db:seed-templates`. Salon Glow is made to look finished without photos: its gallery section is `visible: false` until the site has pictures. The WhatsApp button opens with a message for the site's category (gym, taxi, wedding/event, salon; a general one for the others).
+Gym Bold, Taxi Quick, Wedding Royal (P2) and Salon Glow (DG-49, live since 2026-12-29). Authored in `packages/templates/src`, written to a database by `db:seed-templates`. Salon Glow is made to look finished without photos: its gallery section is `visible: false` until the site has pictures. The WhatsApp button opens with a message for the site's category (gym, taxi, wedding/event, salon; a general one for the others).
 
 ## Failure/security rules
 

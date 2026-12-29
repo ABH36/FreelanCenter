@@ -234,6 +234,16 @@ describe('CTA and links', () => {
     expect(message(whatsappHref('919800000001', salon, 'hi'))).toBe(
       'नमस्ते Fern, मुझे ___ के लिए ___ को ___ बजे अपॉइंटमेंट चाहिए।',
     );
+    // Production check 2026-12-29: the page says "Packages", so the message does not say "plan".
+    expect(message(resolveCta({ label: 'B', action: 'whatsapp' }, salon, '', 'en', 'Bridal')!.href)).toBe(
+      'Hi Fern, I am interested in the Bridal package.',
+    );
+    expect(message(whatsappHref('919800000001', salon, 'hi', 'Bridal'))).toBe(
+      'नमस्ते Fern, मुझे Bridal पैकेज में रुचि है।',
+    );
+    expect(message(whatsappHref('919800000001', { ...biz, name: 'Iron' }, 'en', 'Annual'))).toBe(
+      'Hi Iron, I am interested in the Annual plan.',
+    );
   });
   it('returns null (so no dead button is rendered) when the contact detail is missing or the target unsafe', () => {
     const empty = { ...biz, phone: '', whatsapp: '', email: '' };
