@@ -56,6 +56,7 @@ const en = {
   whatsappEvent: 'Hi {name}, we are planning an event on ___ in ___ for about ___ guests.',
   whatsappSalon: 'Hi {name}, I would like to book an appointment for ___ on ___ at ___.',
   whatsappPlan: 'Hi {name}, I am interested in the {plan} plan.',
+  whatsappPackage: 'Hi {name}, I am interested in the {plan} package.',
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -111,6 +112,7 @@ const hi: Record<StringKey, string> = {
   whatsappEvent: 'नमस्ते {name}, हम ___ को ___ में लगभग ___ मेहमानों के लिए कार्यक्रम की योजना बना रहे हैं।',
   whatsappSalon: 'नमस्ते {name}, मुझे ___ के लिए ___ को ___ बजे अपॉइंटमेंट चाहिए।',
   whatsappPlan: 'नमस्ते {name}, मुझे {plan} प्लान में रुचि है।',
+  whatsappPackage: 'नमस्ते {name}, मुझे {plan} पैकेज में रुचि है।',
 };
 
 export const STRINGS: Record<Locale, Record<StringKey, string>> = { en, hi };

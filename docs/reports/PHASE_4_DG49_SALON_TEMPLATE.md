@@ -1,6 +1,6 @@
 # DG-49: the salon template
 
-**Status:** approved by the Owner 2026-12-29; live catalogue and production check after the merge. **Date:** 2026-12-29 · **Requirements:** FR-TPL-08, FR-TPL-10, FR-TPL-11 · **Migration:** none; one new template is written to the live catalogue after the merge, with an OK of its own · **Plan:** approved by the Owner 2026-12-29
+**Status:** approved by the Owner 2026-12-29; merged, deployed and in the live catalogue the same day (PR #156); production check passed. **Date:** 2026-12-29 · **Requirements:** FR-TPL-08, FR-TPL-10, FR-TPL-11 · **Migration:** none; one new template was written to the live catalogue after the merge, with an OK of its own · **Plan:** approved by the Owner 2026-12-29
 
 A salon project had to start from the gym template. "Salon Glow" is the fourth built-in template and the first one for salons. It needs no AI, no key and no image storage, and costs nothing.
 
@@ -61,9 +61,19 @@ The other three templates did not change: their part of the seed file is the sam
 
 ## 5. After the merge
 
-1. Check that both applications run the merge commit.
-2. With the Owner's OK: write the template to the live catalogue. Expected: `salon-glow` version 1 written, the other three unchanged.
-3. Production check by the Owner in Chrome.
+**Merge and deployment.** PR #156 was merged as `fd33bfb` on 2026-12-29. CI and the deploy check passed, both applications ran that commit and health answered 200.
+
+**Live catalogue** (Owner's OK 2026-12-29). A read-only check first: three templates, each at version 2 and the same as the seed file. Then `db:seed-templates --target env`: `salon-glow` version 1 written, the other three unchanged. Afterwards: four templates, all the same as the seed file, two audit entries for the new one, and `db:verify` 58 of 58.
+
+**Production check passed on 2026-12-29, all 13 steps**, on a new project "Salon Glow Check" and without publishing. The salon project got Salon Glow first and as the only recommended template. Both pages were complete on desktop and phone, without an empty picture box. The booking message was right in English and Hindi, and also on an older salon site. The hidden gallery could be shown and hidden again. The checks before publishing named the sample contact details, search texts, team and reviews. The editor opened in about 1.2 seconds.
+
+Findings:
+
+1. **Corrected with this record:** the message of a package button said "the Bridal plan" while the page says "Packages". On salon sites it now says "package", also in Hindi. Other categories keep "plan".
+2. **Recorded as DG-62:** the sample figures ("400+ brides") and prices of a template are not named by the checks. This is so for all four templates.
+3. **Not changed:** the columns of the three price tables have different widths, because each table fits its own text. The sections menu calls the section "Gallery" and not by its heading, as for every section. A salon site made from Gym Bold has buttons that say "free trial" and now send the booking message; the text of the buttons can be changed in the editor.
+
+Evidence for the correction: lint, typecheck, unit tests and build pass. The other suites were not run again locally, because only the text of one message changed; CI runs them.
 
 ## 6. Rollback
 

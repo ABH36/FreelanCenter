@@ -44,7 +44,9 @@ export function whatsappHref(
   plan?: string,
 ): string {
   const key = plan
-    ? 'whatsappPlan'
+    ? business.category === 'salon'
+      ? 'whatsappPackage'
+      : 'whatsappPlan'
     : business.category === 'gym'
       ? 'whatsappGym'
       : business.category === 'taxi'

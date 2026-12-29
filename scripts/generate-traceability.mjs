@@ -139,7 +139,7 @@ const STATUS_DELIVERED = {
     ].map((id) => [id, P2]),
   ),
   'FR-TPL-04': `${P2}; CSS variables per site with a static stylesheet instead of a Tailwind mapping (Owner acknowledged; user design controls are the P3 theme editor)`,
-  'FR-TPL-10': `${P2}: 3 reference templates within the Lighthouse budgets; at least 10 by launch`,
+  'FR-TPL-10': `${P2}: 4 built-in templates (the salon one since 2026-12-29, DG-49) within the Lighthouse budgets; at least 10 by launch`,
   'NFR-PERF-01':
     'Partial: lab LCP 1.2 to 1.4 s on the three templates (P2); field p75 needs real traffic (condition C4)',
   'NFR-PERF-02': 'Planned: needs the versioned edge cache of published sites (P3, condition C4)',
