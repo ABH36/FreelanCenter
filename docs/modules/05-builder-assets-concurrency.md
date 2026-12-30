@@ -58,6 +58,7 @@ Owners, admins and editors write; viewers read. Writes need a writable workspace
 - **Undo:** restores the page list and the navigation together.
 - **New sections:** start with the placeholder content from `sampleSection`. S7 preflight warns about `SAMPLE_TEXTS` left on a page.
 - **Editor:**
+  - DG-64: `sectionName` (`@platform/schema/section-name`) names a section everywhere it is listed: the kind alone, with the heading when the page has more of that kind, or with a number when the headings do not tell them apart.
   - The section toolbar can move, hide or show, duplicate, delete (with an in-page confirmation) and change the layout.
   - Each page has an "Add section" button.
   - The page settings can rename, move and delete a page.

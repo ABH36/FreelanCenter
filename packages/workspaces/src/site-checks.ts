@@ -269,7 +269,10 @@ export function checkSite(
     demoName?: string | null;
     /** Texts another check already names ("Add section" samples, made-up testimonials). */
     reported: (text: string) => boolean;
-    sectionLabel: (type: string) => string;
+    placeOf: (
+      page: SiteConfig['pages'][number],
+      section: SiteConfig['pages'][number]['sections'][number],
+    ) => string;
   },
 ): SiteFinding[] {
   const b = config.business;
@@ -290,7 +293,7 @@ export function checkSite(
       texts.push({ text: page.seo.description, where: seoAt, key: 'seo.description' });
     for (const section of page.sections) {
       if (!section.visible) continue;
-      const where = `${page.title} > ${options.sectionLabel(section.type)}`;
+      const where = options.placeOf(page, section);
       for (const t of readable(section.props)) texts.push({ ...t, where, section: section.type });
       for (const target of linkTargets(section.props)) links.push({ target, where });
     }

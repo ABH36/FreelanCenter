@@ -48,7 +48,11 @@ const site = (
   return parsed.config;
 };
 const check = (config: ReturnType<typeof site>, demoName: string | null = null) =>
-  checkSite(config, { demoName, reported: (t) => SAMPLE_TEXTS.includes(t), sectionLabel: (t) => t });
+  checkSite(config, {
+    demoName,
+    reported: (t) => SAMPLE_TEXTS.includes(t),
+    placeOf: (p, s) => `${p.title} > ${s.type}`,
+  });
 const about = (text: string, extra: object[] = []): Section => ({
   type: 'about',
   variant: 'text-only',

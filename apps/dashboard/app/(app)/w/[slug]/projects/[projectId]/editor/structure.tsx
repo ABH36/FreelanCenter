@@ -7,6 +7,7 @@
  * keyboard (FR-BLD-08).
  */
 import { useCallback, useEffect, useId, useState } from 'react';
+import { sectionName, sectionTypeName } from '@platform/schema/section-name';
 import { SEO_TEXT_LIMITS, findDemoSeo, replaceDemoSeo } from '@platform/schema/seo-demo';
 import type { DraftView } from '@platform/workspaces';
 import { humanize } from './schema-form';
@@ -219,7 +220,10 @@ export function AddSection({
       <p className="text-xs text-slate-600">
         {/* Extension check 2026-11-15: where the section goes was not visible. */}
         Will be added{' '}
-        {after >= 0 ? `after ${humanize(page.sections[after]!.type)}` : `at the end of ${page.title}`}.
+        {after >= 0
+          ? `after ${sectionName(page.sections[after]!, page.sections)}`
+          : `at the end of ${page.title}`}
+        .
       </p>
       <label htmlFor={`${id}-type`} className="block text-xs font-medium">
         Block
@@ -235,7 +239,7 @@ export function AddSection({
       >
         {types.map((t) => (
           <option key={t} value={t}>
-            {humanize(t)}
+            {sectionTypeName(t)}
           </option>
         ))}
       </select>
@@ -280,7 +284,7 @@ export function AddSection({
             if (ok) setOpen(false);
           }}
         >
-          Add {humanize(type).toLowerCase()}
+          Add {sectionTypeName(type).toLowerCase()}
         </button>
         <button type="button" className={button} onClick={() => setOpen(false)}>
           Cancel

@@ -5,6 +5,9 @@
  * An entry counts as the sample when its name and its amount are both the template's. A list whose amounts are all the
  * template's, in the same order, counts as a whole even when the names were rewritten (a price list translated to
  * Hindi). Only an untouched list blocks Live: one price that equals the template's may well be the real one.
+ *
+ * DG-64: an amount that the same section of the template has counts too, whatever its name and place are now
+ * ("Package B ₹14,999"). This only warns; it never makes a list untouched.
  */
 import type { SiteConfig } from '@platform/schema';
 
@@ -52,18 +55,22 @@ export function sampleFigureFinder(template: SiteConfig): (section: Section) => 
   const pairs = { figure: new Set<string>(), price: new Set<string>() };
   const lists = { figure: new Set<string>(), price: new Set<string>() };
   const kindOf = (section: Section) => (section.type === 'stats' ? 'figure' : 'price');
+  const ownAmounts = new Map<string, Set<string>>();
   for (const page of template.pages)
     for (const section of page.sections) {
       const list = entries(section);
+      if (list.length) ownAmounts.set(`${section.type}:${section.id}`, new Set(list.map((e) => e.amount)));
       for (const e of list) pairs[kindOf(section)].add(pair(e));
       if (list.length >= WHOLE_LIST) lists[kindOf(section)].add(amounts(list));
     }
   return (section) => {
     const list = entries(section);
     const kind = kindOf(section);
-    const left = lists[kind].has(amounts(list))
-      ? list.length
-      : list.filter((e) => pairs[kind].has(pair(e))).length;
-    return left ? { kind, left, untouched: left === list.length && left >= WHOLE_LIST } : null;
+    const isSample = (e: Entry) => pairs[kind].has(pair(e));
+    if (lists[kind].has(amounts(list)) || (list.length >= WHOLE_LIST && list.every(isSample)))
+      return { kind, left: list.length, untouched: true };
+    const own = ownAmounts.get(`${section.type}:${section.id}`);
+    const left = list.filter((e) => isSample(e) || own?.has(e.amount)).length;
+    return left ? { kind, left, untouched: false } : null;
   };
 }

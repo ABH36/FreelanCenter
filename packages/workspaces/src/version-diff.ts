@@ -14,7 +14,7 @@
  * `DIFF_LIMITS.valueChars` characters), never as markup. At most `DIFF_LIMITS.entries` entries are listed; the
  * rest are counted.
  */
-import type { SiteConfig } from '@platform/schema';
+import { type SiteConfig, sectionName } from '@platform/schema';
 
 export type DiffArea = 'business' | 'theme' | 'navigation' | 'footer' | 'integrations' | 'page' | 'section';
 export type DiffChange = 'added' | 'removed' | 'changed' | 'moved' | 'hidden' | 'shown';
@@ -142,9 +142,6 @@ function fieldChanges(
   }
 }
 
-const sectionLabel = (s: Section) =>
-  s.type === 'cta-banner' ? 'Call-to-action banner' : `${s.type.charAt(0).toUpperCase()}${s.type.slice(1)}`;
-
 /** The relative order of the ids two lists share changed for these ids (a simple, stable "moved" signal). */
 function moved(beforeIds: string[], afterIds: string[]): Set<string> {
   const common = new Set(beforeIds.filter((id) => afterIds.includes(id)));
@@ -216,7 +213,7 @@ export function diffConfigs(a: SiteConfig, b: SiteConfig, options: { limit?: num
         )
       : new Set<string>();
     for (const section of page.sections) {
-      const where = `${page.title} > ${sectionLabel(section)}`;
+      const where = `${page.title} > ${sectionName(section, page.sections)}`;
       const base = { area: 'section' as const, where, path: page.path };
       const was = sectionsA.get(section.id);
       if (!was) {
@@ -250,7 +247,11 @@ export function diffConfigs(a: SiteConfig, b: SiteConfig, options: { limit?: num
     if (!pagesB.has(page.id)) continue; // listed as "page removed"
     for (const section of page.sections) {
       if (!sectionsB.has(section.id)) {
-        push({ area: 'section', change: 'removed', where: `${page.title} > ${sectionLabel(section)}` });
+        push({
+          area: 'section',
+          change: 'removed',
+          where: `${page.title} > ${sectionName(section, page.sections)}`,
+        });
       }
     }
   }
