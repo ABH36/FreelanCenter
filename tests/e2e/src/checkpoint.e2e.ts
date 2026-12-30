@@ -894,6 +894,11 @@ test('A publishes to Staging, shares a review link, fixes the demo details, publ
     timeout: 30_000,
   });
   await expect(checks.getByText(/sample team members are still on the site/)).toBeVisible();
+  // DG-62: so do its made-up figures and prices, as long as nothing in the list was changed.
+  const figures = checks.getByRole('listitem').filter({ hasText: /4 sample figures are still on the site/ });
+  const prices = checks.getByRole('listitem').filter({ hasText: /3 sample prices are still on the site/ });
+  await expect(figures).toHaveText(/^Must fix: Home > Stats\. /);
+  await expect(prices).toHaveText(/^Must fix: Home > Pricing\. /);
   await expect(checks.getByText(/which is not in Business details|sample street address/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Publish to Live' })).toBeDisabled();
   for (const part of [/^Testimonials/, /^Team/]) {
@@ -901,9 +906,22 @@ test('A publishes to Staging, shares a review link, fixes the demo details, publ
     await page.getByRole('button', { name: 'Hide section', exact: true }).click();
     await expect(status).toHaveText('All changes saved', { timeout: 30_000 });
   }
+  for (const [part, field, value] of [
+    [/^Stats/, 'Value', '7+'],
+    [/^Pricing/, 'Price', '₹1,800'],
+  ] as const) {
+    await nav.getByRole('button', { name: part }).first().click();
+    const first = page.getByRole('textbox', { name: field, exact: true }).first();
+    await expect(first).toBeEnabled({ timeout: 30_000 });
+    await first.fill(value);
+    await expect(status).toHaveText('All changes saved', { timeout: 30_000 });
+  }
 
   await nav.getByRole('button', { name: 'Publish', exact: true }).click();
   await page.getByText('Live (public website)').click();
+  // The rest of a list that was changed only warns: a price may be the same by chance.
+  await expect(checks.getByText(/2 prices are the same as in the template/)).toBeVisible({ timeout: 30_000 });
+  await expect(figures).toHaveCount(0);
   const publishLive = page.getByRole('button', { name: 'Publish to Live' });
   await expect(publishLive).toBeEnabled({ timeout: 30_000 });
   await page.getByLabel('Note for the history (optional)').fill('First launch');

@@ -9,6 +9,8 @@
  *                       street address is still on the site (visitors would call a stranger)     warning for Staging
  *   demo-people         testimonials or team members from the template or "Add section" are   blocking for Live,
  *                       still on the site (made-up customers and staff shown as real; DG-48)   warning for Staging
+ *   demo-figures        figures or prices of the template are still on the site (DG-62). Only a       blocking for Live,
+ *                       list in which nothing was changed blocks; single ones always just warn        warning for Staging
  *   broken-link         a button or text link points to a page or section that does not exist,  blocking for Live,
  *                       or a call/WhatsApp/e-mail button has no number or address to use, so      warning for Staging
  *                       the site leaves it out (P4 S9: the same rule as the renderer). Only a warning for the
@@ -31,6 +33,7 @@
 import { SAMPLE_TEXTS, findDemoSeo, parseSiteConfig, sampleSection } from '@platform/schema';
 import { brandTexts, findBrandName } from './brands';
 import { siteCategory, siteCategoryLabel } from './categories';
+import { sampleFigureFinder } from './sample-figures';
 import { type SiteCheckRule, checkSite } from './site-checks';
 import { contrastChecks } from '@platform/ui/color';
 
@@ -42,6 +45,7 @@ export type PreflightRule =
   | 'demo-contact'
   | 'demo-seo'
   | 'demo-people'
+  | 'demo-figures'
   | 'brand-name'
   | 'broken-link'
   | 'form-destination'
@@ -251,6 +255,26 @@ export function runPreflight(input: {
           });
       }
     }
+  }
+
+  // ---- DG-62: made-up figures and prices of the template
+  if (demo?.ok) {
+    const find = sampleFigureFinder(demo.config);
+    for (const page of config.pages)
+      for (const section of page.sections) {
+        const found = section.visible ? find(section) : null;
+        if (!found) continue;
+        const { kind, left, untouched } = found;
+        const what = left === 1 ? `${kind} is` : `${left} ${kind}s are`;
+        add({
+          rule: 'demo-figures',
+          level: untouched ? strict : 'warning',
+          message: untouched
+            ? `${left} sample ${kind}s are still on the site. They are made up: replace them with the business's real ${kind}s, or hide the section.`
+            : `${left === 1 ? 'One ' : ''}${what} the same as in the template. Put in the business's own, or leave ${left === 1 ? 'it' : 'them'} if ${left === 1 ? 'it is' : 'they are'} right.`,
+          where: `${page.title} > ${label(section.type)}`,
+        });
+      }
   }
 
   // ---- links and buttons
