@@ -1,6 +1,6 @@
 # DG-62: sample figures and prices in the checks before publishing
 
-**Status:** approved by the Owner 2026-12-30; production check after the merge. **Date:** 2026-12-29 · **Requirements:** FR-PUB-04 · **Migration:** none · **Plan:** approved by the Owner 2026-12-29
+**Status:** live since 2026-12-30 (pull request #158); production check passed. **Date:** 2026-12-29 · **Requirements:** FR-PUB-04 · **Migration:** none · **Plan:** approved by the Owner 2026-12-29
 
 The checks before publishing named a template's sample contact details, search texts, team and reviews, but not its figures ("400+ Brides made ready") and prices ("Bridal ₹14,999"). A site could go live with invented figures and prices.
 
@@ -56,7 +56,14 @@ Each suite passed at its first run.
 
 ## 6. After the merge
 
-Production check by the Owner. No migration, no setting, no Inngest change.
+Merged on 2026-12-30 (#158, `b2cd86a`). Both apps run this commit on production and their health checks answer. No migration, no setting, no Inngest change.
+
+**Production check passed on 2026-12-30, all 9 steps**, on a new project "Figures Check Salon" made from Salon Glow, without publishing. All six lists were named, as a warning for Staging and as "Must fix" for Live. One changed figure turned the block into a warning, and own figures removed it. New names with the old prices, and "Rs. 1699" for "₹1,699", still counted as the sample. A hidden section was not named, and was named again when shown. The checks appeared in under a second.
+
+Two remarks, both recorded as DG-64:
+
+1. **Leftover prices without a notice.** With new names and only the first price changed, the other two packages kept the template's prices (₹14,999 and ₹2,999) and nothing was said. The rule works as planned: a single entry counts as the sample only when its name is the template's too.
+2. **Three lines with the same place.** The three price lists on "Services and prices" are all called "Services and prices > Pricing", so the reader cannot tell which list a line means.
 
 ## 7. Rollback
 
