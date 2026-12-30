@@ -350,7 +350,15 @@ describe('the built-in templates', () => {
         address: { line1: '4 Palasia', city: 'Indore', state: 'Madhya Pradesh', postalCode: '452001' },
       });
       const r = runPreflight({ config: filled, kind: 'live', template: config });
-      const old = ['demo-seo', 'demo-people', 'form-destination', 'alt-text', 'contrast', 'seo'];
+      const old = [
+        'demo-seo',
+        'demo-people',
+        'demo-figures',
+        'form-destination',
+        'alt-text',
+        'contrast',
+        'seo',
+      ];
       expect(r.checks.filter((c) => !old.includes(c.rule))).toEqual([]);
       const untouched = runPreflight({ config, kind: 'live', template: config });
       expect(untouched.checks.find((c) => c.rule === 'demo-contact')?.message).toContain('street address');

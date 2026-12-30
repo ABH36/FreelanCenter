@@ -444,3 +444,149 @@ describe('demo-people on the built-in templates', () => {
     },
   );
 });
+
+// DG-62 (production check of the salon template 2026-12-29): made-up figures and prices went unnoticed.
+describe('demo-figures', () => {
+  type Pair = readonly [name: string, amount: string];
+  const site = (
+    figures: readonly Pair[],
+    prices: readonly Pair[] = [],
+    from: readonly (readonly [string, string?])[] = [],
+    visible = true,
+  ) => {
+    const c = base();
+    const add = (id: string, type: string, variant: string, props: unknown) =>
+      (c.pages[0]!.sections as unknown[]).push({ id, type, variant, visible, props });
+    if (figures.length)
+      add('stats', 'stats', 'row', { items: figures.map(([label, value]) => ({ label, value })) });
+    if (prices.length)
+      add('prices', 'pricing', 'table', {
+        tiers: prices.map(([name, price]) => ({ name, price, features: [] })),
+      });
+    if (from.length)
+      add('services', 'services', 'list', {
+        items: from.map(([title, price]) => ({ title, ...(price ? { price } : {}) })),
+      });
+    return c;
+  };
+  const FIGURES: Pair[] = [
+    ['Years in the city', '12+'],
+    ['Members trained', '1,500+'],
+    ['Average rating', '4.9'],
+  ];
+  const PRICES: Pair[] = [
+    ["Men's haircut", '₹300'],
+    ['Hair spa', 'From ₹800'],
+    ['Root touch-up', '₹1,200'],
+    ['Beard trim', '₹150'],
+  ];
+  const demoOf = (c: Config) => ({
+    ...c,
+    business: {
+      name: 'Demo Salon',
+      category: 'salon',
+      phone: '+911234567890',
+      address: { line1: '14 Garden Lane', city: 'Pune' },
+    },
+  });
+  const template = demoOf(site(FIGURES, PRICES, [['Cut', 'From ₹300'], ['Colour', 'From ₹1,200'], ['Talk']]));
+  const found = (c: Config, kind: 'staging' | 'live' = 'live') =>
+    run(c, kind, template)
+      .checks.filter((x) => x.rule === 'demo-figures')
+      .map((x) => [x.level, x.where, x.message]);
+
+  it('an untouched list blocks Live and warns for Staging', () => {
+    const draft = site(FIGURES, PRICES);
+    const figures =
+      "3 sample figures are still on the site. They are made up: replace them with the business's real figures, or hide the section.";
+    const prices =
+      "4 sample prices are still on the site. They are made up: replace them with the business's real prices, or hide the section.";
+    expect(run(draft, 'live', template).ok).toBe(false);
+    expect(found(draft)).toEqual([
+      ['blocking', 'Home > Stats', figures],
+      ['blocking', 'Home > Pricing', prices],
+    ]);
+    expect(run(draft, 'staging', template).ok).toBe(true);
+    expect(found(draft, 'staging').map(([level]) => level)).toEqual(['warning', 'warning']);
+  });
+
+  it('single entries that equal the template only warn: they may be right', () => {
+    const one = site(
+      [],
+      [["Men's haircut", 'Rs. 300/-'], ...PRICES.slice(1).map(([n]) => [n, '₹999'] as const)],
+    );
+    expect(run(one, 'live', template).ok).toBe(true);
+    expect(found(one)).toEqual([
+      [
+        'warning',
+        'Home > Pricing',
+        "One price is the same as in the template. Put in the business's own, or leave it if it is right.",
+      ],
+    ]);
+    expect(found(site([FIGURES[0]!, FIGURES[1]!, ['Average rating', '4.2']]))).toEqual([
+      [
+        'warning',
+        'Home > Stats',
+        "2 figures are the same as in the template. Put in the business's own, or leave them if they are right.",
+      ],
+    ]);
+  });
+
+  it('a short list never blocks, also when all of it is the template', () => {
+    expect(found(site([], [], [['Cut', 'From ₹300'], ['Colour', 'From ₹1,200'], ['Talk']]))).toEqual([
+      ['warning', 'Home > Services', expect.stringMatching(/^2 prices are the same/)],
+    ]);
+  });
+
+  it('a list with other names but the same amounts in the same order is still the sample', () => {
+    const names = ['पुरुष हेयरकट', 'हेयर स्पा', 'रूट टच-अप', 'दाढ़ी ट्रिम'];
+    const translated = PRICES.map(([, price], i) => [names[i]!, price] as const);
+    expect(found(site([], translated)).map(([level]) => level)).toEqual(['blocking']);
+    expect(found(site([], [...translated].reverse()))).toEqual([]);
+    expect(
+      found(
+        site(
+          [],
+          translated.map(([n, p], i) => [n, i ? p : '₹350'] as const),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it('entries deleted from the list do not hide the rest', () => {
+    expect(found(site([], PRICES.slice(1))).map(([level]) => level)).toEqual(['blocking']);
+  });
+
+  it("the business's own amounts, hidden sections and a site without a template pass", () => {
+    expect(found(site([['Years in the city', '3']], [["Men's haircut", '₹250']]))).toEqual([]);
+    expect(found(site(FIGURES, PRICES, [], false))).toEqual([]);
+    expect(rules(run(site(FIGURES, PRICES)))).toEqual([]);
+  });
+});
+
+describe('demo-figures on the built-in templates', () => {
+  const seed = JSON.parse(
+    readFileSync(new URL('../../templates/seed/builtin-templates.json', import.meta.url), 'utf8'),
+  ) as { templates: { slug: string; config: unknown }[] };
+  const expected: Record<string, string[]> = {
+    'gym-bold': ['Home > Stats', 'Home > Pricing'],
+    'taxi-quick': ['Home > Stats', 'Rates > Pricing'],
+    'wedding-royal': ['Home > Stats'],
+    'salon-glow': [
+      'Home > Stats',
+      'Home > Services',
+      'Home > Pricing',
+      ...Array.from({ length: 3 }, () => 'Services and prices > Pricing'),
+    ],
+  };
+
+  it.each(seed.templates.map((t) => [t.slug, t.config] as const))(
+    '%s: a fresh draft names every list of figures and prices, and Live waits',
+    (slug, config) => {
+      const live = runPreflight({ config, kind: 'live', template: config });
+      const checks = live.checks.filter((c) => c.rule === 'demo-figures');
+      expect(checks.map((c) => c.where)).toEqual(expected[slug]);
+      expect(checks.every((c) => c.level === 'blocking')).toBe(true);
+    },
+  );
+});
