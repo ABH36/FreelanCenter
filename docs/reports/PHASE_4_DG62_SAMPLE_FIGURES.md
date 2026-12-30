@@ -1,6 +1,6 @@
 # DG-62: sample figures and prices in the checks before publishing
 
-**Status:** built, waiting for the Owner's approval. **Date:** 2026-12-29 · **Requirements:** FR-PUB-04 · **Migration:** none · **Plan:** approved by the Owner 2026-12-29
+**Status:** approved by the Owner 2026-12-30; production check after the merge. **Date:** 2026-12-29 · **Requirements:** FR-PUB-04 · **Migration:** none · **Plan:** approved by the Owner 2026-12-29
 
 The checks before publishing named a template's sample contact details, search texts, team and reviews, but not its figures ("400+ Brides made ready") and prices ("Bridal ₹14,999"). A site could go live with invented figures and prices.
 
