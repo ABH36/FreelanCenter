@@ -14,5 +14,6 @@ export * from './parse';
 export * from './patch';
 export * from './template';
 export * from './samples';
+export * from './section-name';
 export * from './seo-demo';
 export { buildJsonSchemas, editorFormSchemas } from './json-schema';

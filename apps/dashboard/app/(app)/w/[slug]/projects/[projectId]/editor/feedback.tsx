@@ -17,12 +17,13 @@ import {
   resolveCommentAction,
   reviewFeedbackAction,
 } from '@/app/actions/review';
+import { sectionName } from '@platform/schema/section-name';
 import { formatIst } from '@platform/ui/time';
 
 type Comment = ClientFeedback['comments'][number];
 
 interface DraftShape {
-  pages: Array<{ id: string; title: string; sections: Array<{ id: string; type: string }> }>;
+  pages: Array<{ id: string; title: string; sections: Array<{ id: string; type: string; props?: unknown }> }>;
 }
 
 export interface FeedbackPanelProps {
@@ -38,9 +39,6 @@ export interface FeedbackPanelProps {
 // P3 S9a (DG-39 (c)): the product clock (12-hour IST), whatever the browser's time zone.
 const when = (iso: string) => formatIst(iso);
 
-const humanize = (type: string) =>
-  type === 'cta-banner' ? 'Call-to-action banner' : `${type.charAt(0).toUpperCase()}${type.slice(1)}`;
-
 /** Where a comment is pinned, in the draft's words; says so when the draft no longer has that part. */
 export function pinText(
   config: DraftShape,
@@ -55,7 +53,7 @@ export function pinText(
   if (!c.sectionId) return { label: `${page.title}: whole page`, sectionInDraft: false };
   const section = page.sections.find((s) => s.id === c.sectionId);
   return section
-    ? { label: `${page.title} › ${humanize(section.type)}`, sectionInDraft: true }
+    ? { label: `${page.title} › ${sectionName(section, page.sections)}`, sectionInDraft: true }
     : { label: `${page.title} › a section that was removed`, sectionInDraft: false };
 }
 

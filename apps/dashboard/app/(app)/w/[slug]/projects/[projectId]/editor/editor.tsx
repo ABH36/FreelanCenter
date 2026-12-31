@@ -17,6 +17,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { DraftView } from '@platform/workspaces';
+import { sectionName } from '@platform/schema/section-name';
 import {
   editLockAction,
   redoDraftAction,
@@ -31,7 +32,7 @@ import { AssetLibraryProvider, LibraryPanel } from './assets';
 import { FeedbackPanel } from './feedback';
 import { PublishPanel } from './publish';
 import { reviewFeedbackAction } from '@/app/actions/review';
-import { type FieldErrors, type JsonSchema, SchemaField, humanize } from './schema-form';
+import { type FieldErrors, type JsonSchema, SchemaField } from './schema-form';
 import { AddPage, AddSection, type Commit, PageTools, SectionTools } from './structure';
 import { type FontOption, ThemeForm, themePatchValue } from './theme-form';
 
@@ -119,10 +120,13 @@ export interface EditorProps {
   canPublishLive: boolean;
 }
 
-function findSection(config: Config, sectionId: string): { section: Section; pagePath: string } | null {
+function findSection(
+  config: Config,
+  sectionId: string,
+): { section: Section; name: string; pagePath: string } | null {
   for (const page of config.pages) {
     const section = page.sections.find((s) => s.id === sectionId);
-    if (section) return { section, pagePath: page.path };
+    if (section) return { section, name: sectionName(section, page.sections), pagePath: page.path };
   }
   return null;
 }
@@ -716,7 +720,7 @@ export function Editor({
                           className={itemClass(active)}
                           onClick={() => void choose({ kind: 'section', sectionId: section.id })}
                         >
-                          {humanize(section.type)}
+                          {sectionName(section, page.sections)}
                           {section.visible === false ? <span className="opacity-75"> (hidden)</span> : null}
                         </button>
                       </li>
@@ -762,7 +766,7 @@ export function Editor({
                         ? 'Client feedback'
                         : selection.kind === 'page'
                           ? `Page: ${selectedPage?.title ?? ''}`
-                          : humanize(selected?.section.type ?? 'Section')}
+                          : (selected?.name ?? 'Section')}
             </h2>
             {selection.kind === 'section' && selected ? (
               <SectionTools

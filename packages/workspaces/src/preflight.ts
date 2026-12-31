@@ -10,7 +10,8 @@
  *   demo-people         testimonials or team members from the template or "Add section" are   blocking for Live,
  *                       still on the site (made-up customers and staff shown as real; DG-48)   warning for Staging
  *   demo-figures        figures or prices of the template are still on the site (DG-62). Only a       blocking for Live,
- *                       list in which nothing was changed blocks; single ones always just warn        warning for Staging
+ *                       list in which nothing was changed blocks; single ones always just warn, also  warning for Staging
+ *                       under a new name or in another place of the same section (DG-64)
  *   broken-link         a button or text link points to a page or section that does not exist,  blocking for Live,
  *                       or a call/WhatsApp/e-mail button has no number or address to use, so      warning for Staging
  *                       the site leaves it out (P4 S9: the same rule as the renderer). Only a warning for the
@@ -30,7 +31,14 @@
  *                       headline-length, claim-risk, and more of placeholder-text
  * Hidden sections are skipped: visitors never see them.
  */
-import { SAMPLE_TEXTS, findDemoSeo, parseSiteConfig, sampleSection } from '@platform/schema';
+import {
+  SAMPLE_TEXTS,
+  type SiteConfig,
+  findDemoSeo,
+  parseSiteConfig,
+  sampleSection,
+  sectionName,
+} from '@platform/schema';
 import { brandTexts, findBrandName } from './brands';
 import { siteCategory, siteCategoryLabel } from './categories';
 import { sampleFigureFinder } from './sample-figures';
@@ -106,8 +114,11 @@ function* objects(value: Json): Generator<Record<string, Json>> {
   }
 }
 
-const label = (type: string) =>
-  type === 'cta-banner' ? 'Call-to-action banner' : `${type.charAt(0).toUpperCase()}${type.slice(1)}`;
+type Page = SiteConfig['pages'][number];
+
+/** "Services and prices > Pricing (Skin and nails)" (DG-64: the heading only where a kind repeats on the page). */
+const placeOf = (page: Page, section: Page['sections'][number]) =>
+  `${page.title} > ${sectionName(section, page.sections)}`;
 
 const sameValue = (a: string | undefined, b: string | undefined, normalise: (s: string) => string) =>
   Boolean(a && b && normalise(a) === normalise(b));
@@ -233,7 +244,7 @@ export function runPreflight(input: {
   for (const page of config.pages) {
     for (const section of page.sections) {
       if (!section.visible) continue;
-      const where = `${page.title} > ${label(section.type)}`;
+      const where = placeOf(page, section);
       if (section.type === 'testimonials') {
         const left = section.props.items.filter((t) => samplePeople.has(lower(t.quote))).length;
         if (left)
@@ -272,7 +283,7 @@ export function runPreflight(input: {
           message: untouched
             ? `${left} sample ${kind}s are still on the site. They are made up: replace them with the business's real ${kind}s, or hide the section.`
             : `${left === 1 ? 'One ' : ''}${what} the same as in the template. Put in the business's own, or leave ${left === 1 ? 'it' : 'them'} if ${left === 1 ? 'it is' : 'they are'} right.`,
-          where: `${page.title} > ${label(section.type)}`,
+          where: placeOf(page, section),
         });
       }
   }
@@ -380,7 +391,7 @@ export function runPreflight(input: {
   const site = checkSite(config, {
     demoName: demo?.ok ? demo.config.business.name : null,
     reported: (text) => SAMPLES.has(text),
-    sectionLabel: label,
+    placeOf,
   }).map((f): PreflightCheck => ({ ...f, level: 'warning' }));
   const siteChecks = (rule: SiteCheckRule) => site.filter((c) => c.rule === rule);
 
@@ -408,7 +419,7 @@ export function runPreflight(input: {
   for (const page of config.pages) {
     for (const section of page.sections) {
       if (!section.visible) continue;
-      const where = `${page.title} > ${label(section.type)}`;
+      const where = placeOf(page, section);
       checkLinks(section.props, where);
       checkAlt(section.props, where);
       const seen = new Set<string>();

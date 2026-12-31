@@ -542,15 +542,21 @@ describe('demo-figures', () => {
     const names = ['पुरुष हेयरकट', 'हेयर स्पा', 'रूट टच-अप', 'दाढ़ी ट्रिम'];
     const translated = PRICES.map(([, price], i) => [names[i]!, price] as const);
     expect(found(site([], translated)).map(([level]) => level)).toEqual(['blocking']);
-    expect(found(site([], [...translated].reverse()))).toEqual([]);
-    expect(
-      found(
-        site(
-          [],
-          translated.map(([n, p], i) => [n, i ? p : '₹350'] as const),
-        ),
-      ),
-    ).toEqual([]);
+  });
+
+  it('DG-64: amounts of the same section that are left in a renamed list warn, and never block', () => {
+    const message = (n: number) =>
+      `${n} prices are the same as in the template. Put in the business's own, or leave them if they are right.`;
+    const renamed = PRICES.map(([, price], i) => [`Package ${i + 1}`, price] as const);
+    // One price changed, one entry deleted, another order: the rest is still named.
+    const oneChanged = renamed.map(([n, p], i) => [n, i ? p : '₹350'] as const);
+    expect(found(site([], oneChanged))).toEqual([['warning', 'Home > Pricing', message(3)]]);
+    expect(found(site([], renamed.slice(1)))).toEqual([['warning', 'Home > Pricing', message(3)]]);
+    expect(found(site([], [...renamed].reverse()))).toEqual([['warning', 'Home > Pricing', message(4)]]);
+    expect(run(site([], [...renamed].reverse()), 'live', template).ok).toBe(true);
+    // Only the section's own amounts count: "From ₹800" is a price of the template's price list, not of its services.
+    const elsewhere = site([], [], [['Head massage', PRICES[1]![1]]]);
+    expect(found(elsewhere)).toEqual([]);
   });
 
   it('entries deleted from the list do not hide the rest', () => {
@@ -576,7 +582,10 @@ describe('demo-figures on the built-in templates', () => {
       'Home > Stats',
       'Home > Services',
       'Home > Pricing',
-      ...Array.from({ length: 3 }, () => 'Services and prices > Pricing'),
+      // DG-64: three price lists on one page, each with its own name.
+      'Services and prices > Pricing (Services and prices)',
+      'Services and prices > Pricing (Skin and nails)',
+      'Services and prices > Pricing (Make-up)',
     ],
   };
 

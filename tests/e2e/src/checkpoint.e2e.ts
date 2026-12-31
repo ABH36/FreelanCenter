@@ -522,7 +522,12 @@ test('A adds, duplicates, moves, hides and deletes a section, and adds, deletes 
   await nav.getByLabel('Block').selectOption({ label: 'Faq' });
   await nav.getByRole('button', { name: 'Add faq' }).click();
   await saved();
-  await expect(page.getByRole('heading', { name: 'Faq', level: 2 })).toBeVisible();
+  // DG-64: with two sections of one kind on the page, the heading tells them apart, in the menu and above the form.
+  await expect(page.getByRole('heading', { name: 'Faq (Questions)', level: 2, exact: true })).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'Faq (Questions before you join)', exact: true })).toHaveCount(
+    1,
+  );
+  await expect(nav.getByRole('button', { name: 'Faq (Questions)', exact: true })).toHaveCount(1);
   const preview = page.frameLocator('iframe[title="Site preview"]');
   await expect(preview.getByText('A common question?').first()).toBeVisible();
   await expect(faqs).toHaveCount(existing + 1);
@@ -531,15 +536,18 @@ test('A adds, duplicates, moves, hides and deletes a section, and adds, deletes 
   await page.getByRole('button', { name: 'Duplicate section', exact: true }).click();
   await saved();
   await expect(faqs).toHaveCount(existing + 2);
+  // The copy has the same heading, so both are numbered.
+  await expect(page.getByRole('heading', { name: 'Faq 3', level: 2, exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Move section up', exact: true }).click();
   await saved();
   await page.getByRole('button', { name: 'Hide section', exact: true }).click();
   await saved();
-  await expect(nav.getByRole('button', { name: /^Faq \(hidden\)/ })).toHaveCount(1);
+  await expect(nav.getByRole('button', { name: 'Faq 2 (hidden)', exact: true })).toHaveCount(1);
   await page.getByRole('button', { name: 'Delete section', exact: true }).click();
   await page.getByRole('button', { name: 'Yes, delete section' }).click();
   await saved();
   await expect(faqs).toHaveCount(existing + 1);
+  await expect(nav.getByRole('button', { name: 'Faq (Questions)', exact: true })).toHaveCount(1);
 
   // Add a page: it is linked from the site navigation. Delete it, then undo the deletion.
   await nav.getByRole('button', { name: '+ Add page' }).click();
