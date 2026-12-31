@@ -1,6 +1,6 @@
 # DG-64: leftover sample prices, and names that tell sections apart
 
-**Status:** built, waiting for the Owner's approval. **Date:** 2026-12-30 · **Requirements:** FR-PUB-04, FR-BLD-03 · **Migration:** none · **Plan:** approved by the Owner 2026-12-30
+**Status:** approved by the Owner 2026-12-31; production check after the merge. **Date:** 2026-12-30 · **Requirements:** FR-PUB-04, FR-BLD-03 · **Migration:** none · **Plan:** approved by the Owner 2026-12-30
 
 The production check of DG-62 left two remarks. After the packages of a site were renamed and one price was changed, two sample prices ("₹14,999", "₹2,999") stayed without a notice. And three price lists on one page had the same name in the checks and in the editor's menu.
 
